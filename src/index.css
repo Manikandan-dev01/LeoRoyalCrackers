@@ -1,0 +1,221 @@
+/* ============================================================
+   Leo Royal Crackers – Global Theme
+   Primary: #ea580c (orange)
+   Secondary: #0f172a (dark slate)
+   Background: #f8fafc
+   ============================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Rozha+One&display=swap');
+
+/* ── Reset & Base ── */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'Poppins', 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  color: #1e293b;
+  background-color: #f8fafc;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Typography ── */
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Poppins', sans-serif;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0 0 0.5em;
+  line-height: 1.2;
+}
+
+p { margin: 0 0 0.75em; }
+
+a {
+  color: #ea580c;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+a:hover { color: #c2410c; }
+
+/* ── Custom Scrollbar ── */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: #f1f5f9; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* ── MUI overrides ── */
+.MuiButton-containedPrimary {
+  background: linear-gradient(135deg, #ff9800, #ff5a00 60%, #e53200) !important;
+  box-shadow: 0 4px 14px rgba(234,88,12,0.35) !important;
+  border-radius: 12px !important;
+}
+.MuiButton-containedPrimary:hover {
+  background: linear-gradient(135deg, #ffa91f, #ff6d1a 60%, #cf2d00) !important;
+  box-shadow: 0 8px 20px rgba(234,88,12,0.5) !important;
+  transform: translateY(-1px);
+}
+
+/* ── Utility classes ── */
+.text-primary { color: #ea580c; }
+.text-secondary { color: #64748b; }
+.text-dark { color: #0f172a; }
+.font-poppins { font-family: 'Poppins', sans-serif; }
+.font-inter { font-family: 'Inter', sans-serif; }
+
+/* ── Focus rings ── */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 3px solid rgba(234,88,12,0.4);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ── Image rendering ── */
+img { max-width: 100%; height: auto; display: block; }
+
+/* ── Custom Dark Pill Speech-Bubble Tooltip (Global MUI + Utility) ── */
+.MuiTooltip-tooltip {
+  font-family: 'Poppins', 'Inter', sans-serif !important;
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.2px !important;
+  color: #ffffff !important;
+  background: linear-gradient(135deg, #060b19 0%, #1c1b2e 58%, #5e3b37 100%) !important;
+  padding: 8px 18px !important;
+  border-radius: 999px !important;
+  box-shadow: 0 12px 26px rgba(6, 11, 25, 0.35), 4px 6px 18px rgba(234, 88, 12, 0.18) !important;
+  max-width: 280px !important;
+}
+
+.MuiTooltip-arrow {
+  color: #0e1222 !important;
+}
+
+/* Utility class for any HTML element: className="leo-tooltip" data-tooltip="Text" */
+.leo-tooltip {
+  position: relative;
+}
+.leo-tooltip::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px) scale(0.96);
+  background: linear-gradient(135deg, #060b19 0%, #1c1b2e 58%, #5e3b37 100%);
+  color: #ffffff;
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 7px 16px;
+  border-radius: 999px;
+  box-shadow: 0 12px 26px rgba(6, 11, 25, 0.35), 4px 6px 18px rgba(234, 88, 12, 0.18);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+  z-index: 100000;
+}
+.leo-tooltip::before {
+  content: "";
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  border-width: 7px 6px 0 6px;
+  border-style: solid;
+  border-color: #0b1020 transparent transparent transparent;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+  z-index: 100000;
+}
+.leo-tooltip:hover::after,
+.leo-tooltip:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+.leo-tooltip:hover::before,
+.leo-tooltip:focus-visible::before {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Bottom-opening variant for elements inside the top navbar */
+.leo-tooltip-bottom::after {
+  bottom: auto;
+  top: calc(100% + 12px);
+  transform: translateX(-50%) translateY(-4px) scale(0.96);
+}
+.leo-tooltip-bottom::before {
+  bottom: auto;
+  top: calc(100% + 5px);
+  border-width: 0 6px 7px 6px;
+  border-color: transparent transparent #0b1020 transparent;
+  transform: translateX(-50%) translateY(-4px);
+}
+.leo-tooltip-bottom:hover::after,
+.leo-tooltip-bottom:focus-visible::after {
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+.leo-tooltip-bottom:hover::before,
+.leo-tooltip-bottom:focus-visible::before {
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Right-edge aligned (extends left so it never clips off right screen edge) */
+.leo-tooltip-right::after {
+  left: auto;
+  right: 0;
+  transform: translateY(4px) scale(0.96);
+}
+.leo-tooltip-right:hover::after,
+.leo-tooltip-right:focus-visible::after {
+  transform: translateY(0) scale(1);
+}
+.leo-tooltip-right.leo-tooltip-bottom::after {
+  transform: translateY(-4px) scale(0.96);
+}
+.leo-tooltip-right.leo-tooltip-bottom:hover::after,
+.leo-tooltip-right.leo-tooltip-bottom:focus-visible::after {
+  transform: translateY(0) scale(1);
+}
+
+/* Left-edge aligned (extends right so it never clips off left screen edge) */
+.leo-tooltip-left::after {
+  left: 0;
+  right: auto;
+  transform: translateY(4px) scale(0.96);
+}
+.leo-tooltip-left:hover::after,
+.leo-tooltip-left:focus-visible::after {
+  transform: translateY(0) scale(1);
+}
+.leo-tooltip-left.leo-tooltip-bottom::after {
+  transform: translateY(-4px) scale(0.96);
+}
+.leo-tooltip-left.leo-tooltip-bottom:hover::after,
+.leo-tooltip-left.leo-tooltip-bottom:focus-visible::after {
+  transform: translateY(0) scale(1);
+}
+
+/* ── Print styles ── */
+@media print {
+  nav, .sidebar, .inv-filters, .inv-pagination, .leo-scroll-spinner, .leo-back-to-top { display: none !important; }
+  body { background: white !important; }
+}

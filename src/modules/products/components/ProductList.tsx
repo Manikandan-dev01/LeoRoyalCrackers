@@ -1,0 +1,973 @@
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
+import type { ProductPayload } from '../types';
+import { fetchOffers, fetchOfferProducts } from '../../offers/services/offersApi';
+import CartDrawer from './CartDrawer';
+import CategoryNav from './CategoryNav';
+import ProductSearch from './ProductSearch';
+import { showSuccessToast, showErrorToast } from '../../../utils/toast';
+import { useAuth } from '../../../context/AuthContext';
+
+interface ProductListProps {
+    products: ProductPayload[];
+    onEdit?: (product: ProductPayload) => void;
+    onCartDrawerChange?: (open: boolean) => void;
+    drawerTop?: number;
+    customerData?: any;
+    orderItems?: any[];
+}
+
+const TYPE_ORDER = ["Sparklers", "Rockets", "Chakras", "Flower Pots", "Atom Bombs"];
+const TYPE_TINTS: Record<string, { bg: string; accent: string }> = {
+    "Sparklers": { bg: "#fdf1f1", accent: "#e11d48" },
+    "Rockets": { bg: "#eef4ff", accent: "#2563eb" },
+    "Chakras": { bg: "#fff6e8", accent: "#ea580c" },
+    "Flower Pots": { bg: "#effaf1", accent: "#16a34a" },
+    "Atom Bombs": { bg: "#f4effd", accent: "#7c3aed" },
+    "Combo Offer": { bg: "#fff4e5", accent: "#f59e0b" },
+};
+const FALLBACK_TINT = { bg: "#f1f5f9", accent: "#475569" };
+const TYPE_TAMIL: Record<string, string> = {
+    "Sparklers": "மத்தாப்பு",
+    "Rockets": "ராக்கெட்",
+    "Chakras": "சக்கரம்",
+    "Flower Pots": "புஷ்வாணம்",
+    "Atom Bombs": "அணுகுண்டு",
+    "Combo Offer": "காம்போ ஆஃபர்",
+    "Others": "மற்றவை",
+};
+const TYPE_EMOJI: Record<string, string> = {
+    "Sparklers": "✨", "Rockets": "🚀", "Chakras": "🌀", "Flower Pots": "🎆", "Atom Bombs": "💥", "Others": "📦", "Combo Offer": "🎁",
+};
+
+/* ---------------- Combo Offer (data from OfferBuilder -> allOffers) ---------------- */
+const COMBO_TYPE = "Combo Offer";
+
+interface ComboCard {
+    key: string;
+    offerId: string;
+    target: number;
+    totalProducts: number;
+    totalQty: number;
+    net: number;
+    mrp: number;
+    pct: number;
+    images: string[];
+    items: { name: string; image: string; qty: number }[];
+    product: ProductPayload; // synthetic product so the existing cart / drawer works unchanged
+}
+
+const toNumber = (v: any): number => {
+    const n = Number(v);
+    return isNaN(n) ? 0 : n;
+};
+const round2n = (n: number) => Math.round(n * 100) / 100;
+
+// the serializer's nested products key can have any name: find the array of offer products
+const findOfferRows = (offer: any): any[] => {
+    for (const k of Object.keys(offer || {})) {
+        const v = offer[k];
+        if (Array.isArray(v) && v.length && v[0] && typeof v[0] === "object" && "product_name" in v[0]) return v;
+    }
+    return [];
+};
+
+const toComboCard = (o: any, rows: any[]): ComboCard => {
+    const net = round2n(toNumber(o.total_netprice) || rows.reduce((s, r) => s + toNumber(r.net_price), 0));
+    const mrp = round2n(toNumber(o.total_mrp) || rows.reduce((s, r) => s + toNumber(r.mrp_price), 0));
+    const totalProducts = toNumber(o.total_products) || rows.length;
+    const totalQty = toNumber(o.total_quantity) || rows.reduce((s, r) => s + (toNumber(r.quantity) || 1), 0);
+    const m = /(\d+)/.exec(String(o.offer_id));
+    const target = m ? Number(m[1]) : Math.round(net);
+    const pct = mrp > net ? Math.round((1 - net / mrp) * 1000) / 10 : 0;
+    const images: string[] = [];
+    if (o.banner_image) images.push(String(o.banner_image));
+    rows.forEach((r) => { if (r.product_image && !images.includes(r.product_image)) images.push(r.product_image); });
+    const items = rows.map((r) => ({
+        name: String(r.product_name ?? ""),
+        image: String(r.product_image ?? ""),
+        qty: Math.max(1, toNumber(r.quantity) || 1),
+    }));
+    const key = `combo-${o.offer_id}`;
+    const product = {
+        id: key,
+        product_name: `Combo Offer ₹${target}`,
+        product_type: COMBO_TYPE,
+        product_image: images[0],
+        // cart price = the combo offer amount itself (e.g. 9999); no MRP / discount for combos
+        net_amount: target,
+        mrp_price: target,
+        offers: 0,
+        isCombo: true,
+        flag: true,
+        items: items
+    } as any as ProductPayload;
+    return { key, offerId: String(o.offer_id), target, totalProducts, totalQty, net, mrp, pct, images, items, product };
+};
+
+const css = `
+/* Main layout with sticky drawer on desktop so it sits below Carousel and sticks on scroll */
+.pl-layout { display: flex; align-items: flex-start; position: relative; width: 100%; box-sizing: border-box; min-height: 100vh; }
+.pl-wrap { flex: 1 1 0%; min-width: 0; width: 100%; display: flex; flex-direction: column; gap: 20px; padding-bottom: 40px; font-family: 'Poppins', sans-serif; transition: all 0.35s cubic-bezier(.25, .8, .25, 1); }
+.dr-sidebar { width: 0; margin-left: 0; flex-shrink: 0; visibility: hidden; align-self: stretch; transition: width 0.35s cubic-bezier(.25, .8, .25, 1), margin-left 0.35s cubic-bezier(.25, .8, .25, 1), visibility 0.35s; }
+.pl-layout.drawer-open .dr-sidebar,
+.dr-sidebar.open { width: 380px; margin-left: 20px; visibility: visible; }
+@media (max-width: 900px) { 
+    .pl-layout { display: block; }
+    .dr-sidebar { width: 0 !important; margin-left: 0 !important; display: contents; }
+}
+.pl-section { scroll-margin-top: 50px; border-radius: 20px; padding: 68px 20px 22px; border: 1px solid rgba(15, 23, 42, 0.04); }.pl-section { border-radius: 20px; padding: 18px 20px 22px; border: 1px solid rgba(15, 23, 42, 0.04); }
+.pl-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.pl-sec-title { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.3rem; font-weight: 800; color: #1e293b; letter-spacing: -.2px; }
+.pl-sec-bar { width: 5px; height: 24px; border-radius: 4px; }
+.pl-sec-right { display: flex; align-items: center; gap: 12px; }
+.pl-sec-pill { font-size: .78rem; font-weight: 700; color: #047857; background: #dcfce7; padding: 5px 14px; border-radius: 999px; white-space: nowrap; }
+.pl-sec-count { min-width: 30px; height: 30px; padding: 0 8px; box-sizing: border-box; border-radius: 999px; background: #fff; color: #475569; font-size: .82rem; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(15, 23, 42, .08); }
+.pl-gridbox { container-type: inline-size; }
+.pl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+@container (min-width: 560px) { .pl-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 760px) { .pl-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (min-width: 960px) { .pl-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .pl-grid { gap: 12px; } .pl-section { padding: 14px 12px 16px; } }
+.pl-card { position: relative; background: #fff; border-radius: 16px; border: 1px solid #eceff5; overflow: hidden; display: flex; flex-direction: column; height: 100%; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05); transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; animation: plIn .4s ease both; }
+.pl-card:hover { transform: translateY(-4px); box-shadow: 0 14px 28px rgba(15, 23, 42, 0.12); border-color: #fdba74; }
+.pl-card.in-cart { border-color: #ea580c; }
+.pl-media { position: relative; height: 120px; flex-shrink: 0; display: flex; justify-content: center; align-items: center; padding: 36px 14px 8px; box-sizing: border-box; overflow: hidden; background: radial-gradient(circle at 50% 40%, #ffffff 0%, #f3f4f9 100%); }
+.pl-media img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; transition: transform .4s ease; }
+.pl-card:hover .pl-media img { transform: scale(1.06); }
+.pl-noimg { display: flex; flex-direction: column; align-items: center; gap: 6px; color: #a8aec0; font-size: .8rem; font-weight: 500; }
+.pl-top { position: absolute; top: 8px; left: 8px; right: 8px; height: 30px; display: flex; align-items: center; justify-content: space-between; z-index: 2; pointer-events: none; }
+.pl-top > * { pointer-events: auto; }
+.pl-offer { display: inline-flex; align-items: center; gap: 4px; height: 26px; box-sizing: border-box; font-size: .7rem; font-weight: 800; letter-spacing: .3px; color: #fff; padding: 0 10px; border-radius: 999px; background: linear-gradient(135deg, #f43f5e 0%, #dc2626 100%); box-shadow: 0 5px 10px rgba(220, 38, 38, .28); }
+.pl-edit { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; background: linear-gradient(135deg, #ffa726 0%, #ea580c 100%); color: #fff; cursor: pointer; margin-left: auto; padding: 0; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(234, 88, 12, .4); transition: all .2s ease; }
+.pl-edit:hover { background: #c2410c; transform: scale(1.1); }
+.pl-body { padding: 10px 14px 12px; display: flex; flex-direction: column; flex-grow: 1; border-top: 1px solid #f1f3f8; }
+.pl-name { margin: 0; font-size: .98rem; color: #1e293b; font-weight: 700; line-height: 1.35; height: 2.7em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pl-price { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 8px; height: 28px; white-space: nowrap; }
+.pl-net { font-size: 1.25rem; font-weight: 800; color: #0f172a; letter-spacing: -.2px; }
+.pl-mrp { font-size: .82rem; color: #94a3b8; text-decoration: line-through; font-weight: 500; }
+.pl-actions { margin-top: auto; height: 36px; display: flex; gap: 8px; }
+.pl-add { width: 100%; height: 100%; border: none; border-radius: 11px; color: #fff; font-weight: 600; font-size: .88rem; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 8px; font-family: 'Poppins', sans-serif; background: linear-gradient(135deg, #ffa726 0%, #ea580c 100%); box-shadow: 0 6px 14px rgba(234, 88, 12, .26); transition: all .2s ease; }
+.pl-add:hover { transform: translateY(-1px); box-shadow: 0 10px 18px rgba(234, 88, 12, .36); }
+.pl-add:active { transform: scale(.98); }
+
+/* Custom toggle buttons for Active/Inactive in ProductDetails page */
+.pl-toggle-btn { flex: 1; height: 100%; border: 1.5px solid transparent; border-radius: 11px; font-weight: 700; font-size: .85rem; cursor: pointer; display: flex; justify-content: center; align-items: center; font-family: 'Poppins', sans-serif; transition: all 0.2s ease; }
+.pl-toggle-active { background: #dcfce7; color: #166534; border-color: #16a34a; }
+.pl-toggle-active:hover { background: #bbf7d0; }
+.pl-toggle-inactive { background: #fef2f2; color: #b91c1c; border-color: #ef4444; }
+.pl-toggle-inactive:hover { background: #fee2e2; }
+.pl-toggle-idle { background: #f1f5f9; color: #64748b; border-color: #cbd5e1; }
+.pl-toggle-idle:hover { background: #e2e8f0; }
+
+.pl-stepper { width: 100%; height: 100%; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; border-radius: 11px; padding: 3px; background: #fff7ef; border: 1.5px solid #ea580c; animation: plPop .18s ease; }
+.pl-step-btn { width: 34px; height: 100%; border: none; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #fff; background: linear-gradient(135deg, #ffa726 0%, #ea580c 100%); transition: all .15s ease; padding: 0; }
+.pl-step-btn:hover { filter: brightness(1.08); }
+.pl-step-btn:active { transform: scale(.92); }
+.pl-qty { flex: 1; text-align: center; font-size: 1.05rem; font-weight: 800; color: #c2410c; user-select: none; }
+.pl-action-edit-btn { width: 36px; height: 100%; border-radius: 11px; border: 1.5px solid #fed7aa; background: #fff7ed; color: #ea580c; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.2s ease; box-shadow: 0 2px 6px rgba(234, 88, 12, 0.15); padding: 0; }
+.pl-action-edit-btn:hover { background: #ea580c; color: #ffffff; border-color: #ea580c; transform: translateY(-1px); box-shadow: 0 4px 10px rgba(234, 88, 12, 0.25); }
+.pl-empty { display: flex; flex-direction: column; align-items: center; text-align: center; background: #fff; border-radius: 20px; border: 1px solid #eceff5; padding: 56px 20px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05); font-family: 'Poppins', sans-serif; }
+.pl-empty-ico { width: 80px; height: 80px; border-radius: 50%; background: #fff1e6; color: #ea580c; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; box-shadow: 0 0 0 10px #fff8f1; }
+@keyframes plIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes plPop { from { opacity: 0; transform: scale(.95); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pl-card, .pl-media img, .pl-stepper { animation: none; transition: none; } }
+.pl-card.highlight { border-color: #ea580c; box-shadow: 0 0 0 4px rgba(234, 88, 12, 0.25); transform: scale(1.02); z-index: 10; transition: all 0.3s ease; }
+.pl-sticky-header {
+    position: sticky;
+    top: 60px; 
+    z-index: 50;
+    background: #ffffff;
+    margin-top: -30px; 
+    padding-top: 10px; 
+    padding-bottom: 10px;
+    margin-bottom: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* ================= RESPONSIVE ================= */
+.pl-layout, .pl-wrap, .pl-section, .pl-gridbox, .pl-grid, .pl-card { max-width: 100%; }
+.pl-grid > * { min-width: 0; }
+.pl-name, .pl-sec-title { overflow-wrap: anywhere; }
+@media (max-width: 1024px) { .pl-grid { gap: 16px; } }
+@media (max-width: 768px) {
+    .pl-wrap { gap: 16px; padding-bottom: 28px; }
+    .pl-section { border-radius: 16px; }
+    .pl-sec-title { font-size: 1.15rem; }
+    .pl-grid { gap: 14px; }
+    .pl-media { height: 110px; }
+    .pl-name { font-size: .92rem; }
+    .pl-net { font-size: 1.15rem; }
+}
+@media (max-width: 520px) {
+    .pl-wrap { gap: 12px; padding-bottom: 24px; }
+    .pl-section { border-radius: 14px; padding: 12px 10px 14px; }
+    .pl-sec-head { margin-bottom: 12px; gap: 8px; }
+    .pl-sec-title { font-size: 1.02rem; gap: 8px; }
+    .pl-sec-bar { width: 4px; height: 20px; }
+    .pl-sec-right { gap: 6px; }
+    .pl-sec-pill { font-size: .65rem; padding: 4px 8px; }
+    .pl-sec-count { min-width: 24px; height: 24px; font-size: .75rem; }
+    .pl-grid { gap: 10px; } 
+    .pl-card { border-radius: 12px; }
+    .pl-media { height: 100px; padding: 28px 8px 6px; }
+    .pl-top { top: 6px; left: 6px; right: 6px; }
+    .pl-offer { height: 22px; font-size: .6rem; padding: 0 8px; }
+    .pl-body { padding: 8px 8px 10px; }
+    .pl-name { font-size: .8rem; margin-bottom: 4px; }
+    .pl-price { gap: 4px; margin: 2px 0 6px; height: 24px; }
+    .pl-net { font-size: 1rem; }
+    .pl-mrp { font-size: .7rem; }
+    .pl-actions { height: 34px; }
+    .pl-add { font-size: .75rem; gap: 4px; border-radius: 8px; }
+    .pl-add svg { width: 14px; height: 14px; }
+    .pl-stepper { border-radius: 8px; padding: 2px; }
+    .pl-step-btn { width: 28px; border-radius: 6px; }
+    .pl-qty { font-size: .9rem; }
+    .pl-toggle-btn { font-size: .7rem; }
+}
+@media (max-width: 380px) {
+    .pl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+    .pl-media { height: 90px; padding: 24px 6px 4px; }
+    .pl-name { font-size: .75rem; height: 2.4em; }
+    .pl-net { font-size: .95rem; }
+    .pl-mrp { font-size: .65rem; }
+    .pl-add { font-size: .7rem; padding: 0 4px; }
+    .pl-step-btn { width: 26px; }
+    .pl-qty { font-size: .85rem; }
+    .pl-offer { font-size: .55rem; padding: 0 6px; height: 20px; }
+}
+@media (hover: none) {
+    .pl-card:hover { transform: none; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05); border-color: #eceff5; }
+    .pl-card.in-cart:hover { border-color: #ea580c; }
+    .pl-card:hover .pl-media img { transform: none; }
+    .pl-add:hover { transform: none; box-shadow: 0 6px 14px rgba(234, 88, 12, .26); }
+    .pl-edit:hover { transform: none; background: linear-gradient(135deg, #ffa726 0%, #ea580c 100%); }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+    .pl-media { height: 84px; }
+}
+.pl-sticky-header.static-mode {
+    position: static !important;
+    margin-top: 0 !important;
+}
+@media (max-width: 600px) { .pl-cart-fab { display: none !important; } }
+/* ================= COMBO OFFER ================= */
+.pl-combo-thumbs { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; }
+.pl-combo-thumb { width: 46px; height: 46px; flex: 0 0 auto; border-radius: 10px; background: #fff; border: 1px solid #eceff5; box-shadow: 0 2px 6px rgba(15, 23, 42, .08); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.pl-combo-thumb img { width: 100%; height: 100%; object-fit: contain; border-radius: 0; }
+.pl-combo-items { display: inline-flex; align-items: center; height: 26px; box-sizing: border-box; font-size: .7rem; font-weight: 800; color: #fff; padding: 0 10px; border-radius: 999px; background: #1e293b; margin-left: auto; }
+.pl-combo-view { display: inline-flex; align-items: center; height: 26px; box-sizing: border-box; font-size: .7rem; font-weight: 800; letter-spacing: .2px; color: #fff; padding: 0 12px; border: none; border-radius: 999px; cursor: pointer; font-family: 'Poppins', sans-serif; background: linear-gradient(135deg, #f43f5e 0%, #dc2626 100%); box-shadow: 0 5px 10px rgba(220, 38, 38, .28); transition: transform .15s ease; }
+.pl-combo-view:hover { transform: translateY(-1px); }
+.pl-combo-view:active { transform: scale(.96); }
+.pl-modal-back { position: fixed; inset: 0; z-index: 2000; background: rgba(15, 23, 42, .55); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; animation: plPop .18s ease; }
+.pl-modal { width: 100%; max-width: 760px; max-height: 85vh; display: flex; flex-direction: column; background: #fff4e5; border-radius: 20px; box-shadow: 0 24px 60px rgba(15, 23, 42, .35); overflow: hidden; font-family: 'Poppins', sans-serif; }
+.pl-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid rgba(15, 23, 42, .06); }
+.pl-modal-head h3 { margin: 0; display: flex; align-items: center; gap: 10px; font-size: 1.15rem; font-weight: 800; color: #1e293b; }
+.pl-modal-head h3 small { font-size: .75rem; font-weight: 700; color: #475569; background: #fff; padding: 4px 10px; border-radius: 999px; }
+.pl-modal-x { width: 34px; height: 34px; border-radius: 50%; border: none; background: #fff; color: #475569; font-size: 1.3rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 6px rgba(15, 23, 42, .1); }
+.pl-modal-x:hover { background: #fee2e2; color: #b91c1c; }
+.pl-modal-body { padding: 16px 20px 20px; overflow-y: auto; }
+.pl-modal-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.pl-mcard:hover { transform: none; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05); border-color: #eceff5; }
+.pl-mcard .pl-media { height: 110px; padding: 12px; }
+.pl-mcard .pl-body { padding: 8px 12px 12px; }
+.pl-mcard .pl-name { font-size: .88rem; }
+.pl-mqty { margin-top: auto; font-size: .8rem; font-weight: 600; color: #64748b; }
+.pl-mqty b { color: #c2410c; font-size: .95rem; }
+@media (max-width: 520px) {
+    .pl-modal-back { padding: 10px; }
+    .pl-modal { border-radius: 16px; max-height: 88vh; }
+    .pl-modal-head { padding: 12px 14px; }
+    .pl-modal-head h3 { font-size: 1rem; }
+    .pl-modal-body { padding: 12px 12px 16px; }
+    .pl-modal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .pl-mcard .pl-media { height: 90px; }
+    .pl-combo-view { height: 22px; font-size: .6rem; padding: 0 9px; }
+}
+@media (max-width: 520px) {
+    .pl-combo-thumb { width: 34px; height: 34px; border-radius: 8px; }
+    .pl-combo-thumbs { gap: 4px; }
+    .pl-combo-items { height: 22px; font-size: .6rem; padding: 0 8px; }
+    .pl-combo-sub { font-size: .62rem; }
+}
+`;
+
+
+export default function ProductList({ products, onEdit, onCartDrawerChange, drawerTop = 76, customerData, orderItems }: ProductListProps) {
+    const { isAdmin } = useAuth();
+    const location = useLocation();
+    const [cart, setCart] = useState<Record<string, number>>({});
+    // Local state to track active/inactive status for each product (defaults to true)
+    const [productStatus, setProductStatus] = useState<Record<string, boolean>>({});
+
+    const [drawerOpen, setDrawerOpen] = useState(false);
+    const [activeCat, setActiveCat] = useState<string | null>(null);
+    const isProductDetailsPage = location.pathname.toLowerCase().includes('productdetails');
+
+    const [searchQuery, setSearchQuery] = useState('');
+    const [highlightedId, setHighlightedId] = useState<string | null>(null);
+    const hasSearched = useRef(false);
+
+    const layoutRef = useRef<HTMLDivElement>(null);
+
+    const getKey = (p: ProductPayload) => String(p.id ?? p.product_name);
+
+    // Combo Offers (same data as allOffers in OfferBuilder)
+    const [combos, setCombos] = useState<ComboCard[]>([]);
+    useEffect(() => {
+        let alive = true;
+        (async () => {
+            try {
+                const data: any = await fetchOffers();
+                const list: any[] = Array.isArray(data) ? data : data?.data || [];
+                const cards = await Promise.all(
+                    list.map(async (o) => {
+                        let rows = findOfferRows(o);
+                        if (!rows.length) {
+                            try {
+                                const r: any = await fetchOfferProducts(o.offer_id);
+                                rows = Array.isArray(r) ? r : r?.data || [];
+                            } catch (e) {
+                                console.error("Failed to fetch offer products", e);
+                            }
+                        }
+                        return toComboCard(o, rows);
+                    })
+                );
+                if (alive) setCombos(cards.filter((c) => c.net > 0));
+            } catch (error) {
+                console.error("Failed to fetch combo offers", error);
+            }
+        })();
+        return () => { alive = false; };
+    }, []);
+    const showCombos = !isProductDetailsPage && combos.length > 0;
+    const [viewCombo, setViewCombo] = useState<ComboCard | null>(null);
+    useEffect(() => {
+        if (!viewCombo) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setViewCombo(null); };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [viewCombo]);
+
+    // Initialize all products as active by default
+    useEffect(() => {
+        if (products && products.length > 0) {
+            const initialStatus: Record<string, boolean> = {};
+            products.forEach(p => {
+                const key = getKey(p);
+                // Only set if not already set, to preserve user toggles
+                if (productStatus[key] === undefined) {
+                    initialStatus[key] = true;
+                }
+            });
+            if (Object.keys(initialStatus).length > 0) {
+                setProductStatus(prev => ({ ...prev, ...initialStatus }));
+            }
+        }
+    }, [products]);
+
+    // When navigated from Customer Grid with customer's previously selected products, restore complete cart:
+    useEffect(() => {
+        if (!isProductDetailsPage) {
+            const rawItems: any[] = (orderItems && orderItems.length > 0) ? orderItems : ((location.state as any)?.orderItems || []);
+            if (rawItems && Array.isArray(rawItems) && rawItems.length > 0) {
+                const newCart: Record<string, number> = {};
+                rawItems.forEach((item) => {
+                    const pid = item.product_id || item.id;
+                    const isCombo = item.product_type === 'Combo Offer' || Boolean(item.isCombo);
+
+                    let key = "";
+                    if (isCombo) {
+                        const matchedCombo = combos.find(c =>
+                            (pid && String(c.product.id).includes(String(pid))) ||
+                            (item.product_name && c.product.product_name && c.product.product_name.toLowerCase() === item.product_name.toLowerCase())
+                        );
+                        key = matchedCombo ? matchedCombo.key : `combo-${pid || item.product_name}`;
+                    } else {
+                        const matched = (products || []).find(p =>
+                            (pid && String(p.id) === String(pid)) ||
+                            (item.product_name && p.product_name && p.product_name.trim().toLowerCase() === item.product_name.trim().toLowerCase())
+                        );
+                        key = matched ? getKey(matched) : String(pid || item.product_name);
+                    }
+
+                    const qty = parseInt(String(item.quantity)) || 1;
+                    newCart[key] = (newCart[key] || 0) + qty;
+                });
+
+                if (Object.keys(newCart).length > 0) {
+                    setCart(newCart);
+                    setDrawerOpen(true);
+                }
+            } else if ((location.state as any)?.editProductId) {
+                const targetKey = String((location.state as any).editProductId);
+                const targetQty = Number((location.state as any).editQuantity) || 1;
+                setCart((prev) => ({ ...prev, [targetKey]: targetQty }));
+                setDrawerOpen(true);
+            }
+        }
+    }, [orderItems, location.state, isProductDetailsPage, products, combos]);
+
+    const toggleStatus = (key: string, isActive: boolean) => {
+        setProductStatus(prev => ({ ...prev, [key]: isActive }));
+        // Note: You can add API call here to update backend status if needed
+        // e.g., await updateProductStatus(key, isActive);
+    };
+
+    // API Call to update Flag (Solid In / Solid Out)
+    const handleStatusUpdate = async (product: any, newFlagStatus: boolean) => {
+        try {
+            const response = await fetch('http://127.0.0.1:8000/products/', {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    id: product.id,
+                    flag: newFlagStatus
+                })
+            });
+
+            if (response.ok) {
+                // UI-ai udane update panna local object-ai mathi refresh pandrom
+                product.flag = newFlagStatus;
+                setRefreshTrigger(prev => !prev);
+                showSuccessToast("Record updated successfully.");
+            } else {
+                showErrorToast("Failed to update status in database.");
+            }
+        } catch (error) {
+            console.error("Failed to update status", error);
+            showErrorToast("Network error. Could not update status.");
+        }
+    };
+
+    const addToCart = (key: string) => {
+        setCart((prev) => ({ ...prev, [key]: 1 }));
+        if (!isProductDetailsPage) {
+            setDrawerOpen(true);
+        }
+    };
+
+    const increase = (key: string) =>
+        setCart((prev) => ({ ...prev, [key]: (prev[key] || 0) + 1 }));
+
+    const decrease = (key: string) =>
+        setCart((prev) => {
+            const next = { ...prev };
+            const current = next[key] || 0;
+            if (current <= 1) {
+                delete next[key];
+            } else {
+                next[key] = current - 1;
+            }
+            return next;
+        });
+
+    const removeFromCart = (key: string) =>
+        setCart((prev) => {
+            const next = { ...prev };
+            delete next[key];
+            return next;
+        });
+
+    useEffect(() => {
+        onCartDrawerChange && onCartDrawerChange(false);
+    }, [drawerOpen]);
+
+    useEffect(() => {
+        return () => { onCartDrawerChange && onCartDrawerChange(false); };
+    }, []);
+
+    const cartItems = useMemo(() => {
+        const byKey = new Map<string, ProductPayload>();
+        (products || []).forEach((p) => byKey.set(getKey(p), p));
+        combos.forEach((c) => byKey.set(c.key, c.product));
+
+        // Also register any items from orderItems in case an item key doesn't strictly match:
+        const rawItems: any[] = (orderItems && orderItems.length > 0) ? orderItems : ((location.state as any)?.orderItems || []);
+        rawItems.forEach((item) => {
+            const pid = item.product_id || item.id;
+            const key = String(pid ?? item.product_name);
+            if (!byKey.has(key)) {
+                byKey.set(key, {
+                    id: pid,
+                    product_name: item.product_name,
+                    product_type: item.product_type || "General",
+                    mrp_price: Number(item.mrp_price) || 0,
+                    net_amount: Number(item.net_amount) || 0,
+                    offers: Number(item.offers) || 0,
+                    stock_date: new Date().toISOString().split("T")[0],
+                    flag: true,
+                });
+            }
+        });
+
+        return Object.keys(cart)
+            .map((key) => ({ key, product: byKey.get(key), qty: cart[key] }))
+            .filter((i): i is { key: string; product: ProductPayload; qty: number } => !!i.product && i.qty > 0);
+    }, [cart, products, combos, orderItems, location.state]);
+
+    useEffect(() => {
+        // Don't auto-close the drawer while order items are still being matched
+        // (products may still be loading when navigating from CustomerDetails)
+        const pendingRestore = (orderItems && orderItems.length > 0) || ((location.state as any)?.orderItems?.length > 0);
+        if (cartItems.length === 0 && drawerOpen && !pendingRestore) {
+            setDrawerOpen(false);
+        }
+    }, [cartItems.length, drawerOpen, orderItems, location.state]);
+
+
+    useEffect(() => {
+        const q = searchQuery.toLowerCase().trim();
+
+        if (!q) {
+            setHighlightedId(null);
+            if (hasSearched.current) {
+                const firstSection = document.querySelector('.pl-section');
+                if (firstSection) {
+                    const headerOffset = 260;
+                    const elementPosition = firstSection.getBoundingClientRect().top;
+                    const offsetPosition = elementPosition + window.scrollY - headerOffset;
+                    window.scrollTo({ top: offsetPosition, behavior: "smooth" });
+                }
+                hasSearched.current = false;
+            }
+            return;
+        }
+
+        hasSearched.current = true;
+
+        const match = products.find(p =>
+            p.product_name.toLowerCase().includes(q) ||
+            (p.product_type || '').toLowerCase().includes(q)
+        );
+
+        if (match) {
+            const key = getKey(match);
+            setHighlightedId(key);
+
+            const categoryId = match.product_type ? `cat-${match.product_type}` : `cat-Others`;
+            const sectionEl = document.getElementById(categoryId);
+            const stickyHeader = document.querySelector('.pl-sticky-header');
+
+            if (sectionEl && stickyHeader) {
+                const headerRect = stickyHeader.getBoundingClientRect();
+                const totalHeaderHeight = headerRect.bottom;
+
+                const sectionPosition = sectionEl.getBoundingClientRect().top;
+                const offsetPosition = sectionPosition + window.scrollY - totalHeaderHeight;
+
+                window.scrollTo({
+                    top: offsetPosition,
+                    behavior: 'smooth'
+                });
+            }
+        } else {
+            setHighlightedId(null);
+        }
+    }, [searchQuery, products]);
+
+
+
+    const [refreshTrigger, setRefreshTrigger] = useState(false);
+
+    // Home page-ku flag true irukka products mattum, admin page-ku ellam varum
+    const activeProducts = useMemo(() => {
+        if (isProductDetailsPage) return products;
+        return (products || []).filter((p: any) => p.flag === true || p.flag === 1 || p.flag === 'true');
+    }, [products, isProductDetailsPage, refreshTrigger]);
+
+    const sections = useMemo(() => {
+        const map = new Map<string, ProductPayload[]>();
+        (activeProducts || []).forEach((p) => {
+            const type = p.product_type || "Others";
+            if (!map.has(type)) map.set(type, []);
+            map.get(type)!.push(p);
+        });
+        const rank = (t: string) => {
+            const i = TYPE_ORDER.indexOf(t);
+            return i === -1 ? TYPE_ORDER.length : i;
+        };
+        return Array.from(map.entries()).sort((a, b) => rank(a[0]) - rank(b[0]));
+    }, [activeProducts]);
+
+    if (!products || products.length === 0) {
+        return (
+            <>
+                <style>{css}</style>
+                <div className="pl-empty">
+                    <div className="pl-empty-ico">
+                        <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                            <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                            <line x1="12" y1="22.08" x2="12" y2="12" />
+                        </svg>
+                    </div>
+                    <h2 style={{ margin: "0 0 8px 0", color: "#1e293b", fontSize: "1.25rem" }}>Product List</h2>
+                    <p style={{ color: "#64748b", margin: 0 }}>No products found. Click 'Add Product' to create one.</p>
+                </div>
+            </>
+        );
+    }
+
+    return (
+        <>
+            <style>{css}</style>
+            <div ref={layoutRef} className={`pl-layout ${drawerOpen && !isProductDetailsPage ? 'drawer-open' : ''}`}>
+                <div className="pl-wrap">
+                    <div className={`pl-sticky-header ${isProductDetailsPage ? 'static-mode' : ''}`}>
+                        {!isProductDetailsPage && (
+                            <ProductSearch searchQuery={searchQuery} onSearch={setSearchQuery} />
+                        )}
+                        <CategoryNav
+                            categories={[...(showCombos ? [{ id: COMBO_TYPE, name: COMBO_TYPE, tamil: TYPE_TAMIL[COMBO_TYPE], emoji: TYPE_EMOJI[COMBO_TYPE] }] : []), ...sections.map(([type]) => ({
+                                id: type,
+                                name: type,
+                                tamil: TYPE_TAMIL[type],
+                                emoji: TYPE_EMOJI[type],
+                            }))]}
+                            activeId={activeCat}
+                            onSelect={(id) => {
+                                setActiveCat(id);
+                                const el = document.getElementById(`cat-${id}`);
+                                if (el) {
+                                    const stickyHeader = document.querySelector('.pl-sticky-header');
+                                    const totalHeaderHeight = stickyHeader ? stickyHeader.getBoundingClientRect().bottom : 140;
+                                    const elementPosition = el.getBoundingClientRect().top;
+                                    const offsetPosition = elementPosition + window.pageYOffset - totalHeaderHeight - 2;
+                                    window.scrollTo({ top: offsetPosition, behavior: "smooth" });
+                                }
+                            }}
+                        />
+                    </div>
+                    {showCombos && (() => {
+                        const tint = TYPE_TINTS[COMBO_TYPE];
+                        const maxPct = combos.reduce((m, c) => (c.pct > m ? c.pct : m), 0);
+                        return (
+                            <section id={`cat-${COMBO_TYPE}`} className="pl-section" style={{ backgroundColor: tint.bg }}>
+                                <div className="pl-sec-head">
+                                    <h2 className="pl-sec-title">
+                                        <span className="pl-sec-bar" style={{ backgroundColor: tint.accent }} />
+                                        {COMBO_TYPE}
+                                    </h2>
+                                    <div className="pl-sec-right">
+                                        {maxPct > 0 && <span className="pl-sec-pill">Up to {maxPct}% off</span>}
+                                        <span className="pl-sec-count">{combos.length}</span>
+                                    </div>
+                                </div>
+
+                                <div className="pl-gridbox">
+                                    <div className="pl-grid">
+                                        {combos.map((c, index) => {
+                                            const qty = cart[c.key] || 0;
+                                            return (
+                                                <div
+                                                    id={`prod-${c.key}`}
+                                                    key={c.key}
+                                                    className={`pl-card ${qty > 0 ? "in-cart" : ""}`}
+                                                    style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
+                                                >
+                                                    <div className="pl-media">
+                                                        <div className="pl-top">
+                                                            <button className="pl-combo-view" onClick={() => setViewCombo(c)}>View Offer</button>
+                                                            <span className="pl-combo-items">{c.totalProducts} items</span>
+                                                        </div>
+
+                                                        {c.images.length > 0 ? (
+                                                            <div className="pl-combo-thumbs">
+                                                                {c.images.slice(0, 3).map((img, i) => (
+                                                                    <div className="pl-combo-thumb" key={i}>
+                                                                        <img src={img} alt={`Combo ${c.target} product ${i + 1}`} />
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+                                                        ) : (
+                                                            <div className="pl-noimg">
+                                                                <span style={{ fontSize: "2rem" }}>🎁</span>
+                                                                Combo Offer
+                                                            </div>
+                                                        )}
+                                                    </div>
+
+                                                    <div className="pl-body">
+                                                        <h3 className="pl-name" title={`Combo Offer ₹${c.target}`}>
+                                                            Combo ₹{c.target}
+                                                        </h3>
+
+                                                        <div className="pl-actions">
+                                                            {qty === 0 ? (
+                                                                <button className="pl-add" onClick={() => addToCart(c.key)}>
+                                                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                                                        <circle cx="9" cy="21" r="1"></circle>
+                                                                        <circle cx="20" cy="21" r="1"></circle>
+                                                                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                                                                    </svg>
+                                                                    Add to Cart
+                                                                </button>
+                                                            ) : (
+                                                                <div className="pl-stepper">
+                                                                    <button className="pl-step-btn" onClick={() => decrease(c.key)} aria-label="Decrease quantity">
+                                                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+                                                                            <line x1="5" y1="12" x2="19" y2="12" />
+                                                                        </svg>
+                                                                    </button>
+                                                                    <span className="pl-qty">{qty}</span>
+                                                                    <button className="pl-step-btn" onClick={() => increase(c.key)} aria-label="Increase quantity">
+                                                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+                                                                            <line x1="12" y1="5" x2="12" y2="19" />
+                                                                            <line x1="5" y1="12" x2="19" y2="12" />
+                                                                        </svg>
+                                                                    </button>
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            </section>
+                        );
+                    })()}
+                    {sections.map(([type, items]) => {
+                        const tint = TYPE_TINTS[type] || FALLBACK_TINT;
+                        const maxOffer = items.reduce((m, p) => {
+                            const o = Number(p.offers);
+                            return !isNaN(o) && o > m ? o : m;
+                        }, 0);
+
+                        return (
+                            <section key={type} id={`cat-${type}`} className="pl-section" style={{ backgroundColor: tint.bg }}>
+                                <div className="pl-sec-head">
+                                    <h2 className="pl-sec-title">
+                                        <span className="pl-sec-bar" style={{ backgroundColor: tint.accent }} />
+                                        {type}
+                                    </h2>
+                                    <div className="pl-sec-right">
+                                        {maxOffer > 0 && <span className="pl-sec-pill">Up to {maxOffer}% off</span>}
+                                        <span className="pl-sec-count">{items.length}</span>
+                                    </div>
+                                </div>
+
+                                <div className="pl-gridbox">
+                                    <div className="pl-grid">
+                                        {items.map((product, index) => {
+                                            const cartKey = getKey(product);
+                                            const qty = cart[cartKey] || 0;
+                                            const offerValue = Number(product.offers);
+                                            const hasOffer = !isNaN(offerValue) && offerValue > 0;
+                                            const pData = product as any;
+                                            const isActive = pData.flag === true || pData.flag === 1 || pData.flag === 'true' || pData.flag === undefined; return (
+                                                <div
+                                                    id={`prod-${cartKey}`}
+                                                    key={product.id ?? cartKey}
+                                                    className={`pl-card ${qty > 0 ? "in-cart" : ""} ${highlightedId === cartKey ? "highlight" : ""}`}
+                                                    style={{
+                                                        animationDelay: `${Math.min(index, 8) * 50}ms`,
+                                                        opacity: isActive || !isProductDetailsPage ? 1 : 0.65 // Dim inactive cards
+                                                    }}
+                                                >
+                                                    <div className="pl-media">
+                                                        <div className="pl-top">
+                                                            {hasOffer ? (
+                                                                <span className="pl-offer">
+                                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+                                                                        <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+                                                                        <line x1="7" y1="7" x2="7.01" y2="7" />
+                                                                    </svg>
+                                                                    {offerValue}% OFF
+                                                                </span>
+                                                            ) : <span />}
+                                                            {onEdit && isProductDetailsPage && (
+                                                                <button
+                                                                    className="pl-edit"
+                                                                    onClick={() => onEdit(product)}
+                                                                    title="Edit product"
+                                                                    aria-label="Edit product"
+                                                                >
+                                                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                                                                        <path d="M12 20h9" />
+                                                                        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                                                                    </svg>
+                                                                </button>
+                                                            )}
+                                                        </div>
+
+                                                        {product.product_image ? (
+                                                            <img src={product.product_image} alt={product.product_name} style={{ filter: isActive || !isProductDetailsPage ? 'none' : 'grayscale(100%)' }} />
+                                                        ) : (
+                                                            <div className="pl-noimg">
+                                                                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                                                                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                                                                    <circle cx="8.5" cy="8.5" r="1.5" />
+                                                                    <polyline points="21 15 16 10 5 21" />
+                                                                </svg>
+                                                                No Image Available
+                                                            </div>
+                                                        )}
+                                                    </div>
+
+                                                    <div className="pl-body">
+                                                        <h3 className="pl-name" title={product.product_name}>{product.product_name}</h3>
+
+                                                        <div className="pl-price">
+                                                            <span className="pl-net">₹{product.net_amount}</span>
+                                                            {hasOffer ? <span className="pl-mrp">₹{product.mrp_price}</span> : null}
+                                                        </div>
+
+                                                        <div className="pl-actions">
+                                                            {isProductDetailsPage ? (
+                                                                // Toggle Mode for Product Details Page
+                                                                <>
+                                                                    <button
+                                                                        className={`pl-toggle-btn ${isActive ? 'pl-toggle-active' : 'pl-toggle-idle'}`}
+                                                                        disabled={isActive}
+                                                                        style={{ opacity: isActive ? 0.6 : 1, cursor: isActive ? 'not-allowed' : 'pointer' }}
+                                                                        onClick={() => handleStatusUpdate(product, true)}
+                                                                    >
+                                                                        Solid In
+                                                                    </button>
+                                                                    <button
+                                                                        className={`pl-toggle-btn ${!isActive ? 'pl-toggle-inactive' : 'pl-toggle-idle'}`}
+                                                                        disabled={!isActive}
+                                                                        style={{ opacity: !isActive ? 0.6 : 1, cursor: !isActive ? 'not-allowed' : 'pointer' }}
+                                                                        onClick={() => handleStatusUpdate(product, false)}
+                                                                    >
+                                                                        Solid Out
+                                                                    </button>
+                                                                </>
+                                                            ) : (
+                                                                // Standard Cart Mode for other pages
+                                                                <>
+                                                                    {qty === 0 ? (
+                                                                        <button className="pl-add" onClick={() => addToCart(cartKey)}>
+                                                                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                                                                <circle cx="9" cy="21" r="1"></circle>
+                                                                                <circle cx="20" cy="21" r="1"></circle>
+                                                                                <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                                                                            </svg>
+                                                                            Add to Cart
+                                                                        </button>
+                                                                    ) : (
+                                                                        <div className="pl-stepper">
+                                                                            <button className="pl-step-btn" onClick={() => decrease(cartKey)} aria-label="Decrease quantity">
+                                                                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+                                                                                    <line x1="5" y1="12" x2="19" y2="12" />
+                                                                                </svg>
+                                                                            </button>
+                                                                            <span className="pl-qty">{qty}</span>
+                                                                            <button className="pl-step-btn" onClick={() => increase(cartKey)} aria-label="Increase quantity">
+                                                                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+                                                                                    <line x1="12" y1="5" x2="12" y2="19" />
+                                                                                    <line x1="5" y1="12" x2="19" y2="12" />
+                                                                                </svg>
+                                                                            </button>
+                                                                        </div>
+                                                                    )}
+                                                                </>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            </section>
+                        );
+                    })}
+                </div>
+                {!isProductDetailsPage && (
+                    <aside className={`dr-sidebar ${drawerOpen ? 'open' : ''}`}>
+                        <CartDrawer
+                            cartItems={cartItems}
+                            drawerOpen={drawerOpen}
+                            setDrawerOpen={setDrawerOpen}
+                            drawerTop={drawerTop}
+                            increase={increase}
+                            decrease={decrease}
+                            removeFromCart={removeFromCart}
+                            clearCart={() => setCart({})}
+                            customerData={customerData}
+                        />
+                    </aside>
+                )}
+            </div>
+
+            {viewCombo && (
+                <div className="pl-modal-back" onClick={() => setViewCombo(null)}>
+                    <div className="pl-modal" role="dialog" aria-modal="true" aria-label={`Combo ₹${viewCombo.target}`} onClick={(e) => e.stopPropagation()}>
+                        <div className="pl-modal-head">
+                            <h3>Combo ₹{viewCombo.target} <small>{viewCombo.items.length} products</small></h3>
+                            <button className="pl-modal-x" onClick={() => setViewCombo(null)} aria-label="Close">×</button>
+                        </div>
+                        <div className="pl-modal-body">
+                            <div className="pl-modal-grid">
+                                {viewCombo.items.map((it, i) => (
+                                    <div className="pl-card pl-mcard" key={`${it.name}-${i}`}>
+                                        <div className="pl-media">
+                                            {it.image ? (
+                                                <img src={it.image} alt={it.name} />
+                                            ) : (
+                                                <div className="pl-noimg">
+                                                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                                                        <rect x="3" y="3" width="18" height="18" rx="2" />
+                                                        <circle cx="8.5" cy="8.5" r="1.5" />
+                                                        <polyline points="21 15 16 10 5 21" />
+                                                    </svg>
+                                                    No Image
+                                                </div>
+                                            )}
+                                        </div>
+                                        <div className="pl-body">
+                                            <h3 className="pl-name" title={it.name}>{it.name}</h3>
+                                            <div className="pl-mqty">Qty: <b>{it.qty}</b></div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {!isProductDetailsPage && !drawerOpen && cartItems.length > 0 && (
+                <button
+                    className="pl-cart-fab"
+                    onClick={() => setDrawerOpen(true)}
+                    aria-label="Open cart"
+                    style={{
+                        position: 'fixed', right: '20px', bottom: '20px', zIndex: 1000,
+                        width: '56px', height: '56px', borderRadius: '50%', border: 'none', cursor: 'pointer',
+                        color: '#fff', background: 'linear-gradient(135deg, #ffa726 0%, #ea580c 100%)',
+                        boxShadow: '0 10px 22px rgba(234, 88, 12, .4)', display: 'flex', alignItems: 'center',
+                        justifyContent: 'center', transition: 'transform .2s ease'
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.08)'}
+                    onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
+                >
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="9" cy="21" r="1"></circle>
+                        <circle cx="20" cy="21" r="1"></circle>
+                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                    </svg>
+
+                    <b style={{
+                        position: 'absolute', top: '-4px', right: '-4px', minWidth: '22px', height: '22px',
+                        padding: '0 5px', boxSizing: 'border-box', borderRadius: '999px', background: '#1e293b',
+                        color: '#fff', fontSize: '.72rem', display: 'flex', alignItems: 'center',
+                        justifyContent: 'center', border: '2px solid #fff'
+                    }}>
+                        {Object.values(cart).reduce((sum, qty) => sum + qty, 0)}
+                    </b>
+                </button>
+            )}
+        </>
+    );
+}
