@@ -162,13 +162,14 @@ const css = `
 .pl-add:active { transform: scale(.98); }
 
 /* Custom toggle buttons for Active/Inactive in ProductDetails page */
-.pl-toggle-btn { flex: 1; min-width: 0; height: 100%; border: 1.5px solid transparent; border-radius: 9px; font-weight: 700; font-size: .7rem; padding: 0 4px; cursor: pointer; display: flex; justify-content: center; align-items: center; font-family: 'Poppins', 'Noto Sans Tamil', sans-serif; transition: all 0.2s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pl-toggle-active { background: #dcfce7; color: #166534; border-color: #16a34a; }
+.pl-toggle-btn { flex: 1; min-width: 0; height: 100%; border: none; border-top: 1.5px solid #e2e8f0; border-radius: 0; font-weight: 700; font-size: .74rem; padding: 0 6px; cursor: pointer; display: flex; justify-content: center; align-items: center; font-family: 'Poppins', 'Noto Sans Tamil', sans-serif; transition: all 0.2s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-toggle-btn + .pl-toggle-btn { border-left: 1px solid #e2e8f0; }
+.pl-toggle-active { background: #dcfce7; color: #15803d; border-top-color: #16a34a; font-weight: 800; }
 .pl-toggle-active:hover { background: #bbf7d0; }
-.pl-toggle-inactive { background: #fef2f2; color: #b91c1c; border-color: #ef4444; }
-.pl-toggle-inactive:hover { background: #fee2e2; }
-.pl-toggle-idle { background: #f1f5f9; color: #64748b; border-color: #cbd5e1; }
-.pl-toggle-idle:hover { background: #e2e8f0; }
+.pl-toggle-inactive { background: #fee2e2; color: #b91c1c; border-top-color: #ef4444; font-weight: 800; }
+.pl-toggle-inactive:hover { background: #fecaca; }
+.pl-toggle-idle { background: #f8fafc; color: #64748b; border-top-color: #e2e8f0; }
+.pl-toggle-idle:hover { background: #e2e8f0; color: #0f172a; }
 
 .pl-stepper { width: 100%; height: 100%; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; border-radius: 9px; padding: 2px; background: #fff7ef; border: 1.5px solid #ea580c; animation: plPop .18s ease; }
 .pl-step-btn { width: 28px; height: 100%; border: none; border-radius: 7px; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #fff; background: linear-gradient(135deg, #ffa726 0%, #ea580c 100%); transition: all .15s ease; padding: 0; }
@@ -213,41 +214,45 @@ const css = `
 }
 @media (max-width: 520px) {
     .pl-wrap { gap: 12px; padding-bottom: 24px; }
-    .pl-section { border-radius: 14px; padding: 12px 10px 14px; }
+    .pl-section { border-radius: 16px; padding: 12px 10px 14px; }
     .pl-sec-head { margin-bottom: 12px; gap: 8px; }
-    .pl-sec-title { font-size: 1.02rem; gap: 8px; }
+    .pl-sec-title { font-size: 1rem; gap: 8px; }
     .pl-sec-bar { width: 4px; height: 20px; }
     .pl-sec-right { gap: 6px; }
-    .pl-sec-pill { font-size: .65rem; padding: 4px 8px; }
-    .pl-sec-count { min-width: 24px; height: 24px; font-size: .75rem; }
-    .pl-grid { gap: 10px; } 
-    .pl-card { border-radius: 12px; }
-    .pl-media { height: 100px; padding: 28px 8px 6px; }
-    .pl-top { top: 6px; left: 6px; right: 6px; }
-    .pl-offer { height: 22px; font-size: .6rem; padding: 0 8px; }
-    .pl-body { padding: 8px 8px 10px; }
-    .pl-name { font-size: .8rem; margin-bottom: 4px; }
-    .pl-price { gap: 4px; margin: 2px 0 6px; height: 24px; }
-    .pl-net { font-size: 1rem; }
-    .pl-mrp { font-size: .7rem; }
-    .pl-actions { height: 34px; }
-    .pl-add { font-size: .75rem; gap: 4px; border-radius: 8px; }
-    .pl-add svg { width: 14px; height: 14px; }
-    .pl-stepper { border-radius: 8px; padding: 2px; }
-    .pl-step-btn { width: 28px; border-radius: 6px; }
-    .pl-qty { font-size: .9rem; }
-    .pl-toggle-btn { font-size: .7rem; }
+    .pl-sec-pill { font-size: .64rem; padding: 4px 8px; }
+    .pl-sec-count { min-width: 24px; height: 24px; font-size: .74rem; }
+    .pl-grid { gap: 10px; }
+    .pl-card { border-radius: 14px; }
+    .pl-media { height: 106px; padding: 24px 8px 8px; }
+    .pl-top { top: 0; left: 0; right: 0; }
+    .pl-offer { height: 20px; font-size: .56rem; padding: 0 7px; border-radius: 0 0 8px 0; max-width: calc(100% - 22px); }
+    .pl-body { padding: 8px 0 0; }
+    .pl-name { padding: 0 8px; font-size: .8rem; height: 2.5em; }
+    .pl-price { gap: 4px; margin: 4px 8px 8px; padding: 4px 7px; height: 38px; border-radius: 9px; }
+    .pl-plabel { font-size: .52rem; letter-spacing: .4px; }
+    .pl-pdiv { height: 20px; }
+    .pl-net { font-size: .88rem; }
+    .pl-mrp { font-size: .68rem; }
+    .pl-actions { height: 36px; padding: 0; }
+    .pl-add { font-size: .68rem; gap: 4px; padding: 0 4px; border-radius: 0; }
+    .pl-add svg { width: 13px; height: 13px; flex-shrink: 0; }
+    .pl-card .pl-stepper { border-radius: 0; padding: 3px 5px; }
+    .pl-step-btn { width: 26px; border-radius: 6px; }
+    .pl-qty { font-size: .86rem; }
+    .pl-toggle-btn { font-size: .68rem; }
 }
 @media (max-width: 380px) {
     .pl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
-    .pl-media { height: 90px; padding: 24px 6px 4px; }
-    .pl-name { font-size: .75rem; height: 2.4em; }
-    .pl-net { font-size: .95rem; }
-    .pl-mrp { font-size: .65rem; }
-    .pl-add { font-size: .7rem; padding: 0 4px; }
-    .pl-step-btn { width: 26px; }
-    .pl-qty { font-size: .85rem; }
-    .pl-offer { font-size: .55rem; padding: 0 6px; height: 20px; }
+    .pl-media { height: 96px; padding: 22px 6px 6px; }
+    .pl-name { font-size: .75rem; height: 2.5em; padding: 0 6px; }
+    .pl-price { margin: 4px 6px 6px; padding: 3px 6px; height: 36px; }
+    .pl-net { font-size: .82rem; }
+    .pl-mrp { font-size: .62rem; }
+    .pl-add { font-size: .64rem; padding: 0 3px; gap: 3px; }
+    .pl-add svg { width: 12px; height: 12px; }
+    .pl-step-btn { width: 24px; }
+    .pl-qty { font-size: .82rem; }
+    .pl-offer { font-size: .52rem; padding: 0 6px; height: 19px; }
 }
 @media (hover: none) {
     .pl-card:hover { transform: none; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05); border-color: #eceff5; }
@@ -264,7 +269,16 @@ const css = `
     margin-top: 0 !important;
 }
 @media (max-width: 600px) { .pl-cart-fab { display: none !important; } }
-/* ================= COMBO OFFER (DISTINCT HORIZONTAL SHOWCASE CARD) ================= */
+/* ================= COMBO OFFER (LIGHT FESTIVE SHOWCASE SECTION) ================= */
+.pl-combo-section { position: relative; overflow: hidden; border-radius: 24px !important; padding: 22px 24px 26px !important; background: linear-gradient(125deg, #fff5eb 0%, #fffbeb 48%, #ecfdf5 100%) !important; border: 1.5px solid #fed7aa !important; box-shadow: 0 12px 30px -12px rgba(234, 88, 12, 0.16), 0 2px 8px rgba(15, 23, 42, 0.04); }
+.pl-combo-section::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(234, 88, 12, 0.09) 1px, transparent 1px); background-size: 20px 20px; opacity: 0.65; pointer-events: none; }
+.pl-combo-section::after { content: ""; position: absolute; top: -70px; right: -50px; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, rgba(251, 191, 36, 0.25) 0%, transparent 70%); pointer-events: none; }
+.pl-combo-section .pl-sec-head, .pl-combo-section .pl-gridbox { position: relative; z-index: 1; }
+.pl-combo-section .pl-sec-title { color: #0f172a !important; }
+.pl-combo-section .pl-sec-bar { background: linear-gradient(180deg, #f59e0b 0%, #ea580c 100%) !important; box-shadow: 0 0 8px rgba(234, 88, 12, 0.35); }
+.pl-combo-section .pl-sec-pill { background: #dcfce7 !important; color: #15803d !important; border: 1px solid #bbf7d0; }
+.pl-combo-section .pl-sec-count { background: #ffffff !important; color: #ea580c !important; border: 1px solid #fed7aa; box-shadow: 0 2px 6px rgba(234, 88, 12, 0.12) !important; }
+@media (max-width: 520px) { .pl-combo-section { padding: 16px 14px 18px !important; border-radius: 18px !important; } }
 .pl-combo-grid { display: grid; grid-template-columns: repeat(auto-fill, 380px); gap: 16px; justify-content: start; }
 @media (max-width: 520px) { .pl-combo-grid { grid-template-columns: 1fr; gap: 12px; } }
 .pl-ccard { position: relative; display: flex; align-items: stretch; gap: 12px; padding: 12px 14px; border-radius: 18px; background: linear-gradient(135deg, #ffffff 0%, #fffaf0 60%, #ffedd5 100%); border: 1.5px solid #fed7aa; box-shadow: 0 8px 22px rgba(234, 88, 12, 0.1); overflow: hidden; box-sizing: border-box; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; animation: plIn .4s ease both; font-family: 'Poppins', 'Noto Sans Tamil', sans-serif; }
@@ -701,7 +715,7 @@ export default function ProductList({ products, onEdit, onCartDrawerChange, draw
                         const tint = TYPE_TINTS[COMBO_TYPE];
                         const maxPct = combos.reduce((m, c) => (c.pct > m ? c.pct : m), 0);
                         return (
-                            <section id={`cat-${COMBO_TYPE}`} className="pl-section" style={{ backgroundColor: tint.bg }}>
+                            <section id={`cat-${COMBO_TYPE}`} className="pl-section pl-combo-section">
                                 <div className="pl-sec-head">
                                     <h2 className="pl-sec-title">
                                         <span className="pl-sec-bar" style={{ backgroundColor: tint.accent }} />

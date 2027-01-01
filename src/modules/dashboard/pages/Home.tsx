@@ -148,10 +148,10 @@ export default function Home() {
             position: "relative",
             zIndex: 2,
             overflow: "hidden",
-            backgroundColor: isAdminRoute ? "#fffcf7" : undefined,
+            backgroundColor: "#fffcf7",
           }}
         >
-          {isAdminRoute && <LightCrackersBackground />}
+          <LightCrackersBackground />
           {!isCompact && (
             <button
               onClick={prevSlide}

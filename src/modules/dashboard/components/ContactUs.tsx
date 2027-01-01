@@ -65,10 +65,49 @@ export default function ContactUs() {
           <div className="leo-brand-section leo-divider-col" style={dividerStyle}>
             <div className="leo-brand-content">
               <div className="leo-brand" style={m({ flexWrap: "wrap" })}>
-                <div className="leo-logo-icon">
-                  <span className="logo-dot dot-one" />
-                  <span className="logo-dot dot-two" />
-                  <span className="logo-dot dot-three" />
+                <div
+                  className="leo-logo-crest"
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 12,
+                    background: "linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(0, 200, 130, 0.08) 100%)",
+                    border: "1.5px solid rgba(16, 185, 129, 0.5)",
+                    boxShadow: "0 0 18px rgba(16, 185, 129, 0.28), inset 0 1px 0 rgba(255,255,255,0.12)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    flexShrink: 0,
+                  }}
+                >
+                  <svg
+                    width="28"
+                    height="28"
+                    viewBox="0 0 36 36"
+                    fill="none"
+                    aria-label="Leo Crackers Logo"
+                  >
+                    {/* Radiant firework spark rays */}
+                    <path d="M18 3V9" stroke="#10b981" strokeWidth="2.4" strokeLinecap="round" />
+                    <path d="M18 27V33" stroke="#10b981" strokeWidth="2.4" strokeLinecap="round" />
+                    <path d="M3 18H9" stroke="#10b981" strokeWidth="2.4" strokeLinecap="round" />
+                    <path d="M27 18H33" stroke="#10b981" strokeWidth="2.4" strokeLinecap="round" />
+                    <path d="M7.4 7.4L11.6 11.6" stroke="#34d399" strokeWidth="2" strokeLinecap="round" />
+                    <path d="M24.4 24.4L28.6 28.6" stroke="#34d399" strokeWidth="2" strokeLinecap="round" />
+                    <path d="M28.6 7.4L24.4 11.6" stroke="#34d399" strokeWidth="2" strokeLinecap="round" />
+                    <path d="M11.6 24.4L7.4 28.6" stroke="#34d399" strokeWidth="2" strokeLinecap="round" />
+                    {/* Crisp white central 4-point spark star */}
+                    <path
+                      d="M18 9.5L20.3 15.7L26.5 18L20.3 20.3L18 26.5L15.7 20.3L9.5 18L15.7 15.7L18 9.5Z"
+                      fill="#ffffff"
+                    />
+                    <circle cx="18" cy="18" r="2.2" fill="#10b981" />
+                    {/* Tiny emerald spark dots */}
+                    <circle cx="11" cy="12" r="1.1" fill="#6ee7b7" />
+                    <circle cx="25" cy="12" r="1.1" fill="#6ee7b7" />
+                    <circle cx="25" cy="24" r="1.1" fill="#6ee7b7" />
+                    <circle cx="11" cy="24" r="1.1" fill="#6ee7b7" />
+                  </svg>
                 </div>
 
                 <h2 style={m({ whiteSpace: "normal", fontSize: 24 })}>
