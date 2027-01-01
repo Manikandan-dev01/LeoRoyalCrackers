@@ -8,6 +8,7 @@ See .env.example for the full list.
 
 import os
 from pathlib import Path
+import dj_database_url
 
 # ---------------------------------------------------------------------------
 # 1. Paths
@@ -74,18 +75,29 @@ TEMPLATES = [
 WSGI_APPLICATION = "Management.wsgi.application"
 
 # ---------------------------------------------------------------------------
-# 4. Database (from env, with local defaults)
+# 4. Database (Render DATABASE_URL in production, local defaults in dev)
 # ---------------------------------------------------------------------------
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME":     os.environ.get("DB_NAME",     "SampleDb"),
-        "USER":     os.environ.get("DB_USER",     "postgres"),
-        "PASSWORD": os.environ.get("DB_PASSWORD", "admin"),
-        "HOST":     os.environ.get("DB_HOST",     "localhost"),
-        "PORT":     os.environ.get("DB_PORT",     "5432"),
+DATABASE_URL = os.environ.get("DATABASE_URL")
+
+if DATABASE_URL:
+    DATABASES = {
+        "default": dj_database_url.config(
+            default=DATABASE_URL,
+            conn_max_age=600,
+            ssl_require=True,
+        )
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME":     os.environ.get("DB_NAME",     "SampleDb"),
+            "USER":     os.environ.get("DB_USER",     "postgres"),
+            "PASSWORD": os.environ.get("DB_PASSWORD", "admin"),
+            "HOST":     os.environ.get("DB_HOST",     "localhost"),
+            "PORT":     os.environ.get("DB_PORT",     "5432"),
+        }
+    }
 
 # ---------------------------------------------------------------------------
 # 5. CORS
