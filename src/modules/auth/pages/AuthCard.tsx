@@ -17,6 +17,7 @@ import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined
 import PhoneOutlinedIcon from "@mui/icons-material/PhoneOutlined";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
+import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
 import type { SxProps, Theme } from "@mui/material";
 
 import {
@@ -187,8 +188,8 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
       nextMode === "customer"
         ? "/welcome"
         : nextMode === "login"
-        ? "/login"
-        : "/admin/signup";
+          ? "/login"
+          : "/admin/signup";
     window.history.replaceState(null, "", nextUrl);
   };
 
@@ -462,8 +463,8 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
                       {isCustomer
                         ? "Happy Diwali!"
                         : isLogin
-                        ? "Welcome Back!"
-                        : "Hello, Friend!"}
+                          ? "Welcome Back!"
+                          : "Hello, Friend!"}
                     </Typography>
                     <Box sx={styles.heroRule} />
                     <Typography sx={styles.welcomeSubtitle}>
@@ -512,6 +513,38 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
 
               {/* Spacer to keep vertical balance after removing bottom links */}
               <Box sx={{ display: { xs: "none", md: "block" }, height: 12 }} />
+
+              {/* Mobile-only ADMIN / CUSTOMER switch button */}
+              {(isCustomer || isLogin) && (
+                <Box
+                  sx={{
+                    position: "relative",
+                    zIndex: 2,
+                    display: { xs: "flex", md: "none" },
+                    justifyContent: "center",
+                    mt: 1.8,
+                  }}
+                >
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={
+                      isCustomer ? (
+                        <AdminPanelSettingsOutlinedIcon fontSize="small" />
+                      ) : undefined
+                    }
+                    onClick={() => switchMode(isCustomer ? "login" : "customer")}
+                    sx={{
+                      ...styles.outlinePillBtn,
+                      py: 0.65,
+                      px: 2.6,
+                      fontSize: "0.74rem",
+                    }}
+                  >
+                    {isCustomer ? "ADMIN" : "CUSTOMER"}
+                  </Button>
+                </Box>
+              )}
             </Box>
 
             {/* ===== RIGHT / BOTTOM WHITE FORM PANEL ===== */}
@@ -541,45 +574,139 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
                       noValidate
                       sx={{ ...styles.formInner, maxWidth: "330px" }}
                     >
-                      {isCustomer && isShopOpen === false && (
-                        <Box
-                          sx={{
-                            width: "100%",
-                            mb: 1.8,
-                            px: 1.6,
-                            py: 0.9,
-                            borderRadius: "12px",
-                            bgcolor: "#fef2f2",
-                            border: "1px solid #fecaca",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: 0.9,
-                            boxShadow: "0 4px 12px rgba(220, 38, 38, 0.08)",
-                          }}
+                      {isShopOpen === false && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -8, scale: 0.97 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          transition={{ duration: 0.3, ease: "easeOut" }}
+                          style={{ width: "100%", maxWidth: "310px", marginBottom: "14px" }}
                         >
                           <Box
                             sx={{
-                              width: 8,
-                              height: 8,
-                              borderRadius: "50%",
-                              bgcolor: "#ef4444",
-                              flexShrink: 0,
-                              boxShadow: "0 0 0 3px rgba(239, 68, 68, 0.2)",
-                            }}
-                          />
-                          <Typography
-                            sx={{
-                              fontSize: "0.78rem",
-                              fontWeight: 700,
-                              color: "#b91c1c",
-                              fontFamily: BODY_FONT,
-                              textAlign: "center",
+                              position: "relative",
+                              width: "100%",
+                              px: 1.4,
+                              py: 0.95,
+                              borderRadius: "14px",
+                              background:
+                                "linear-gradient(120deg, #fff1f2 0%, #ffe4e6 45%, #fff7ed 100%)",
+                              border: "1px solid #fda4af",
+                              borderLeft: "4px solid #e11d48",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 1.2,
+                              boxShadow:
+                                "0 10px 22px -6px rgba(225, 29, 72, 0.22), inset 0 1px 0 rgba(255,255,255,0.85)",
+                              boxSizing: "border-box",
+                              overflow: "hidden",
                             }}
                           >
-                            Shop is currently closed. Please check back soon!
-                          </Typography>
-                        </Box>
+                            {/* Soft glow circle accent */}
+                            <Box
+                              sx={{
+                                position: "absolute",
+                                top: -18,
+                                right: -14,
+                                width: 64,
+                                height: 64,
+                                borderRadius: "50%",
+                                background:
+                                  "radial-gradient(circle, rgba(251, 113, 133, 0.28) 0%, transparent 70%)",
+                                pointerEvents: "none",
+                              }}
+                            />
+
+                            {/* Icon with halo ring */}
+                            <Box
+                              sx={{
+                                position: "relative",
+                                width: 32,
+                                height: 32,
+                                borderRadius: "10px",
+                                background: "linear-gradient(135deg, #fb7185 0%, #e11d48 100%)",
+                                color: "#ffffff",
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                flexShrink: 0,
+                                boxShadow:
+                                  "0 4px 10px rgba(225, 29, 72, 0.3), 0 0 0 3px rgba(251, 113, 133, 0.22)",
+                              }}
+                            >
+                              <StorefrontOutlinedIcon sx={{ fontSize: 17 }} />
+                            </Box>
+
+                            {/* Text hierarchy */}
+                            <Box sx={{ textAlign: "left", flex: 1, minWidth: 0, position: "relative" }}>
+                              <Typography
+                                sx={{
+                                  fontSize: "0.74rem",
+                                  fontWeight: 800,
+                                  color: "#9f1239",
+                                  letterSpacing: "0.25px",
+                                  lineHeight: 1.2,
+                                  fontFamily: BODY_FONT,
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                Shop Closed
+                              </Typography>
+                              <Typography
+                                sx={{
+                                  fontSize: "0.68rem",
+                                  fontWeight: 500,
+                                  color: "#9a3412",
+                                  lineHeight: 1.3,
+                                  mt: 0.15,
+                                  fontFamily: BODY_FONT,
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                Please check back soon!
+                              </Typography>
+                            </Box>
+
+                            {/* Live pulsing status pill */}
+                            <Box
+                              sx={{
+                                position: "relative",
+                                px: 0.9,
+                                py: 0.35,
+                                borderRadius: "999px",
+                                bgcolor: "#e11d48",
+                                color: "#ffffff",
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 0.5,
+                                flexShrink: 0,
+                                boxShadow: "0 3px 8px rgba(225, 29, 72, 0.3)",
+                              }}
+                            >
+                              <motion.span
+                                animate={{ opacity: [1, 0.3, 1], scale: [1, 1.25, 1] }}
+                                transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
+                                style={{
+                                  width: 6,
+                                  height: 6,
+                                  borderRadius: "50%",
+                                  backgroundColor: "#ffffff",
+                                  display: "inline-block",
+                                }}
+                              />
+                              <Typography
+                                sx={{
+                                  fontSize: "0.58rem",
+                                  fontWeight: 800,
+                                  letterSpacing: "0.5px",
+                                  lineHeight: 1,
+                                  fontFamily: BODY_FONT,
+                                }}
+                              >
+                                OFF
+                              </Typography>
+                            </Box>
+                          </Box>
+                        </motion.div>
                       )}
 
                       <Typography sx={styles.formHeading}>welcome</Typography>
@@ -665,47 +792,6 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
                     }}
                   >
                     <Box sx={{ ...styles.formInner, maxWidth: "310px" }}>
-                      {isCustomer && isShopOpen === false && (
-                        <Box
-                          sx={{
-                            width: "100%",
-                            mb: 1.8,
-                            px: 1.6,
-                            py: 0.9,
-                            borderRadius: "12px",
-                            bgcolor: "#fef2f2",
-                            border: "1px solid #fecaca",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: 0.9,
-                            boxShadow: "0 4px 12px rgba(220, 38, 38, 0.08)",
-                          }}
-                        >
-                          <Box
-                            sx={{
-                              width: 8,
-                              height: 8,
-                              borderRadius: "50%",
-                              bgcolor: "#ef4444",
-                              flexShrink: 0,
-                              boxShadow: "0 0 0 3px rgba(239, 68, 68, 0.2)",
-                            }}
-                          />
-                          <Typography
-                            sx={{
-                              fontSize: "0.78rem",
-                              fontWeight: 700,
-                              color: "#b91c1c",
-                              fontFamily: BODY_FONT,
-                              textAlign: "center",
-                            }}
-                          >
-                            Shop is currently closed. Please check back soon!
-                          </Typography>
-                        </Box>
-                      )}
-
                       <Typography sx={styles.formHeading}>welcome</Typography>
                       <Typography sx={styles.formSubHeading}>
                         Login in to your account to continue
