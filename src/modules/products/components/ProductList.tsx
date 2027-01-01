@@ -7,6 +7,7 @@ import CategoryNav from './CategoryNav';
 import ProductSearch from './ProductSearch';
 import { showSuccessToast, showErrorToast } from '../../../utils/toast';
 import { useAuth } from '../../../context/AuthContext';
+import { useLanguage } from '../../../context/LanguageContext';
 
 interface ProductListProps {
     products: ProductPayload[];
@@ -15,6 +16,7 @@ interface ProductListProps {
     drawerTop?: number;
     customerData?: any;
     orderItems?: any[];
+    readOnly?: boolean;
 }
 
 const TYPE_ORDER = ["Sparklers", "Rockets", "Chakras", "Flower Pots", "Atom Bombs"];
@@ -107,6 +109,7 @@ const toComboCard = (o: any, rows: any[]): ComboCard => {
 
 const css = `
 /* Main layout with sticky drawer on desktop so it sits below Carousel and sticks on scroll */
+.pl-layout.pl-readonly .pl-actions, .pl-layout.pl-readonly .pl-edit { display: none !important; }
 .pl-layout { display: flex; align-items: flex-start; position: relative; width: 100%; box-sizing: border-box; min-height: 100vh; }
 .pl-wrap { flex: 1 1 0%; min-width: 0; width: 100%; display: flex; flex-direction: column; gap: 20px; padding-bottom: 40px; font-family: 'Poppins', sans-serif; transition: all 0.35s cubic-bezier(.25, .8, .25, 1); }
 .dr-sidebar { width: 0; margin-left: 0; flex-shrink: 0; visibility: hidden; align-self: stretch; transition: width 0.35s cubic-bezier(.25, .8, .25, 1), margin-left 0.35s cubic-bezier(.25, .8, .25, 1), visibility 0.35s; }
@@ -124,35 +127,42 @@ const css = `
 .pl-sec-pill { font-size: .78rem; font-weight: 700; color: #047857; background: #dcfce7; padding: 5px 14px; border-radius: 999px; white-space: nowrap; }
 .pl-sec-count { min-width: 30px; height: 30px; padding: 0 8px; box-sizing: border-box; border-radius: 999px; background: #fff; color: #475569; font-size: .82rem; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(15, 23, 42, .08); }
 .pl-gridbox { container-type: inline-size; }
-.pl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-@container (min-width: 560px) { .pl-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@container (min-width: 760px) { .pl-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@container (min-width: 960px) { .pl-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-@media (max-width: 520px) { .pl-grid { gap: 12px; } .pl-section { padding: 14px 12px 16px; } }
-.pl-card { position: relative; background: #fff; border-radius: 16px; border: 1px solid #eceff5; overflow: hidden; display: flex; flex-direction: column; height: 100%; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05); transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; animation: plIn .4s ease both; }
-.pl-card:hover { transform: translateY(-4px); box-shadow: 0 14px 28px rgba(15, 23, 42, 0.12); border-color: #fdba74; }
-.pl-card.in-cart { border-color: #ea580c; }
-.pl-media { position: relative; height: 120px; flex-shrink: 0; display: flex; justify-content: center; align-items: center; padding: 36px 14px 8px; box-sizing: border-box; overflow: hidden; background: radial-gradient(circle at 50% 40%, #ffffff 0%, #f3f4f9 100%); }
-.pl-media img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; transition: transform .4s ease; }
-.pl-card:hover .pl-media img { transform: scale(1.06); }
-.pl-noimg { display: flex; flex-direction: column; align-items: center; gap: 6px; color: #a8aec0; font-size: .8rem; font-weight: 500; }
-.pl-top { position: absolute; top: 8px; left: 8px; right: 8px; height: 30px; display: flex; align-items: center; justify-content: space-between; z-index: 2; pointer-events: none; }
+.pl-grid { display: grid; grid-template-columns: repeat(auto-fill, 210px); gap: 14px; justify-content: start; }
+@media (max-width: 520px) { .pl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .pl-section { padding: 14px 12px 16px; } }
+.pl-card { position: relative; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; display: flex; flex-direction: column; height: 100%; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06); transition: transform .25s cubic-bezier(.22, 1, .36, 1), box-shadow .25s ease, border-color .25s ease; animation: plIn .4s ease both; }
+.pl-card:hover { transform: translateY(-5px); box-shadow: 0 18px 34px -8px rgba(15, 23, 42, 0.18); border-color: #cbd5e1; }
+.pl-card.in-cart { border-color: #10b981; box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2), 0 10px 24px rgba(15, 23, 42, 0.1); }
+.pl-media { position: relative; height: 132px; margin: 0; border-radius: 0; flex-shrink: 0; display: flex; justify-content: center; align-items: center; padding: 26px 12px 10px; box-sizing: border-box; overflow: hidden; background: radial-gradient(circle at 50% 45%, #ffffff 0%, #f8fafc 75%, #eef2f6 100%); border-bottom: 1px solid #f1f5f9; }
+.pl-media img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; transition: transform .35s cubic-bezier(.22, 1, .36, 1); }
+.pl-card:hover .pl-media img { transform: scale(1.08); }
+.pl-noimg { display: flex; flex-direction: column; align-items: center; gap: 6px; color: #94a3b8; font-size: .72rem; font-weight: 500; text-align: center; }
+.pl-top { position: absolute; top: 0; left: 0; right: 0; height: auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; z-index: 2; pointer-events: none; min-width: 0; padding: 0 6px 0 0; }
 .pl-top > * { pointer-events: auto; }
-.pl-offer { display: inline-flex; align-items: center; gap: 4px; height: 26px; box-sizing: border-box; font-size: .7rem; font-weight: 800; letter-spacing: .3px; color: #fff; padding: 0 10px; border-radius: 999px; background: linear-gradient(135deg, #f43f5e 0%, #dc2626 100%); box-shadow: 0 5px 10px rgba(220, 38, 38, .28); }
-.pl-edit { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #fff; background: linear-gradient(135deg, #ffa726 0%, #ea580c 100%); color: #fff; cursor: pointer; margin-left: auto; padding: 0; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(234, 88, 12, .4); transition: all .2s ease; }
-.pl-edit:hover { background: #c2410c; transform: scale(1.1); }
-.pl-body { padding: 10px 14px 12px; display: flex; flex-direction: column; flex-grow: 1; border-top: 1px solid #f1f3f8; }
-.pl-name { margin: 0; font-size: .98rem; color: #1e293b; font-weight: 700; line-height: 1.35; height: 2.7em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.pl-price { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 8px; height: 28px; white-space: nowrap; }
-.pl-net { font-size: 1.25rem; font-weight: 800; color: #0f172a; letter-spacing: -.2px; }
-.pl-mrp { font-size: .82rem; color: #94a3b8; text-decoration: line-through; font-weight: 500; }
-.pl-actions { margin-top: auto; height: 36px; display: flex; gap: 8px; }
-.pl-add { width: 100%; height: 100%; border: none; border-radius: 11px; color: #fff; font-weight: 600; font-size: .88rem; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 8px; font-family: 'Poppins', sans-serif; background: linear-gradient(135deg, #ffa726 0%, #ea580c 100%); box-shadow: 0 6px 14px rgba(234, 88, 12, .26); transition: all .2s ease; }
-.pl-add:hover { transform: translateY(-1px); box-shadow: 0 10px 18px rgba(234, 88, 12, .36); }
+.pl-offer { display: inline-flex; align-items: center; gap: 3px; height: 22px; max-width: calc(100% - 30px); box-sizing: border-box; font-size: .6rem; font-weight: 800; letter-spacing: .25px; color: #fff; padding: 0 10px 0 8px; border-radius: 0 0 10px 0; border: none; background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%); box-shadow: 0 3px 8px rgba(185, 28, 28, .28); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: 'Poppins', 'Noto Sans Tamil', sans-serif; }
+.pl-edit { width: 26px; height: 26px; margin: 6px 0 0 auto; border-radius: 8px; border: 1.5px solid #fff; background: #0f172a; color: #fff; cursor: pointer; padding: 0; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 8px rgba(15, 23, 42, .25); transition: all .2s ease; }
+.pl-edit:hover { background: #ea580c; transform: scale(1.08); }
+.pl-body { padding: 10px 0 0; display: flex; flex-direction: column; flex-grow: 1; text-align: center; }
+.pl-name { margin: 0; padding: 0 10px; font-size: .86rem; color: #0f172a; font-weight: 700; line-height: 1.28; height: 2.55em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.pl-price { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 6px 10px 10px; padding: 6px 10px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; height: 42px; box-sizing: border-box; }
+.pl-pcol { display: flex; flex-direction: column; justify-content: center; line-height: 1.15; min-width: 0; }
+.pl-pcol.left { align-items: flex-start; }
+.pl-pcol.right { align-items: flex-end; margin-left: auto; }
+.pl-plabel { font-size: .58rem; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: #94a3b8; }
+.pl-plabel.net { color: #ea580c; }
+.pl-pdiv { width: 1px; height: 22px; background: #e2e8f0; flex-shrink: 0; }
+.pl-net { font-size: .96rem; font-weight: 800; color: #0f172a; letter-spacing: -.2px; white-space: nowrap; }
+.pl-mrp { font-size: .78rem; color: #94a3b8; text-decoration: line-through; font-weight: 600; white-space: nowrap; }
+.pl-actions { margin-top: auto; height: 38px; display: flex; gap: 0; padding: 0; }
+.pl-add { width: 100%; height: 100%; border: none; border-radius: 0; color: #fff; font-weight: 700; font-size: .76rem; padding: 0 8px; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 6px; font-family: 'Poppins', 'Noto Sans Tamil', sans-serif; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); box-shadow: none; transition: background .22s ease, transform .15s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .2px; }
+.pl-add:hover { background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); transform: none; box-shadow: none; }
+.pl-card .pl-stepper { border-radius: 0; border: none; border-top: 1.5px solid #10b981; background: #ecfdf5; padding: 3px 6px; }
+.pl-card .pl-step-btn { border-radius: 8px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+.pl-card .pl-qty { color: #065f46; }
+.pl-add:hover { transform: translateY(-1px); box-shadow: 0 8px 16px rgba(234, 88, 12, .34); }
 .pl-add:active { transform: scale(.98); }
 
 /* Custom toggle buttons for Active/Inactive in ProductDetails page */
-.pl-toggle-btn { flex: 1; height: 100%; border: 1.5px solid transparent; border-radius: 11px; font-weight: 700; font-size: .85rem; cursor: pointer; display: flex; justify-content: center; align-items: center; font-family: 'Poppins', sans-serif; transition: all 0.2s ease; }
+.pl-toggle-btn { flex: 1; min-width: 0; height: 100%; border: 1.5px solid transparent; border-radius: 9px; font-weight: 700; font-size: .7rem; padding: 0 4px; cursor: pointer; display: flex; justify-content: center; align-items: center; font-family: 'Poppins', 'Noto Sans Tamil', sans-serif; transition: all 0.2s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl-toggle-active { background: #dcfce7; color: #166534; border-color: #16a34a; }
 .pl-toggle-active:hover { background: #bbf7d0; }
 .pl-toggle-inactive { background: #fef2f2; color: #b91c1c; border-color: #ef4444; }
@@ -160,12 +170,12 @@ const css = `
 .pl-toggle-idle { background: #f1f5f9; color: #64748b; border-color: #cbd5e1; }
 .pl-toggle-idle:hover { background: #e2e8f0; }
 
-.pl-stepper { width: 100%; height: 100%; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; border-radius: 11px; padding: 3px; background: #fff7ef; border: 1.5px solid #ea580c; animation: plPop .18s ease; }
-.pl-step-btn { width: 34px; height: 100%; border: none; border-radius: 8px; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #fff; background: linear-gradient(135deg, #ffa726 0%, #ea580c 100%); transition: all .15s ease; padding: 0; }
+.pl-stepper { width: 100%; height: 100%; display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; border-radius: 9px; padding: 2px; background: #fff7ef; border: 1.5px solid #ea580c; animation: plPop .18s ease; }
+.pl-step-btn { width: 28px; height: 100%; border: none; border-radius: 7px; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #fff; background: linear-gradient(135deg, #ffa726 0%, #ea580c 100%); transition: all .15s ease; padding: 0; }
 .pl-step-btn:hover { filter: brightness(1.08); }
 .pl-step-btn:active { transform: scale(.92); }
-.pl-qty { flex: 1; text-align: center; font-size: 1.05rem; font-weight: 800; color: #c2410c; user-select: none; }
-.pl-action-edit-btn { width: 36px; height: 100%; border-radius: 11px; border: 1.5px solid #fed7aa; background: #fff7ed; color: #ea580c; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.2s ease; box-shadow: 0 2px 6px rgba(234, 88, 12, 0.15); padding: 0; }
+.pl-qty { flex: 1; text-align: center; font-size: .92rem; font-weight: 800; color: #c2410c; user-select: none; }
+.pl-action-edit-btn { width: 31px; height: 100%; border-radius: 9px; border: 1.5px solid #fed7aa; background: #fff7ed; color: #ea580c; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.2s ease; box-shadow: 0 2px 6px rgba(234, 88, 12, 0.15); padding: 0; }
 .pl-action-edit-btn:hover { background: #ea580c; color: #ffffff; border-color: #ea580c; transform: translateY(-1px); box-shadow: 0 4px 10px rgba(234, 88, 12, 0.25); }
 .pl-empty { display: flex; flex-direction: column; align-items: center; text-align: center; background: #fff; border-radius: 20px; border: 1px solid #eceff5; padding: 56px 20px; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05); font-family: 'Poppins', sans-serif; }
 .pl-empty-ico { width: 80px; height: 80px; border-radius: 50%; background: #fff1e6; color: #ea580c; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; box-shadow: 0 0 0 10px #fff8f1; }
@@ -254,12 +264,53 @@ const css = `
     margin-top: 0 !important;
 }
 @media (max-width: 600px) { .pl-cart-fab { display: none !important; } }
-/* ================= COMBO OFFER ================= */
+/* ================= COMBO OFFER (DISTINCT HORIZONTAL SHOWCASE CARD) ================= */
+.pl-combo-grid { display: grid; grid-template-columns: repeat(auto-fill, 380px); gap: 16px; justify-content: start; }
+@media (max-width: 520px) { .pl-combo-grid { grid-template-columns: 1fr; gap: 12px; } }
+.pl-ccard { position: relative; display: flex; align-items: stretch; gap: 12px; padding: 12px 14px; border-radius: 18px; background: linear-gradient(135deg, #ffffff 0%, #fffaf0 60%, #ffedd5 100%); border: 1.5px solid #fed7aa; box-shadow: 0 8px 22px rgba(234, 88, 12, 0.1); overflow: hidden; box-sizing: border-box; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; animation: plIn .4s ease both; font-family: 'Poppins', 'Noto Sans Tamil', sans-serif; }
+.pl-ccard::before { content: ""; position: absolute; top: 0; left: 0; bottom: 0; width: 5px; background: linear-gradient(180deg, #f59e0b 0%, #ea580c 55%, #dc2626 100%); }
+.pl-ccard:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(234, 88, 12, 0.18); border-color: #fb923c; }
+.pl-ccard.in-cart { border-color: #ea580c; box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.2), 0 12px 26px rgba(234, 88, 12, 0.16); }
+.pl-ccard-visual { position: relative; flex: 0 0 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 6px; border-radius: 14px; background: rgba(255, 255, 255, 0.85); border: 1px solid #ffedd5; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9); }
+.pl-combo-stack { position: relative; width: 92px; height: 56px; display: flex; align-items: center; justify-content: center; }
+.pl-combo-simg { position: absolute; width: 52px; height: 52px; border-radius: 12px; background: #fff; border: 2px solid #fff; box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14); overflow: hidden; display: flex; align-items: center; justify-content: center; transition: transform .25s ease; }
+.pl-combo-simg img { width: 100%; height: 100%; object-fit: contain; }
+.pl-combo-simg.i-0 { left: 0; transform: rotate(-8deg); z-index: 1; }
+.pl-combo-simg.i-1 { left: 20px; transform: translateY(-3px) scale(1.06); z-index: 3; }
+.pl-combo-simg.i-2 { left: 40px; transform: rotate(8deg); z-index: 2; }
+.pl-ccard:hover .pl-combo-simg.i-0 { transform: rotate(-12deg) translateX(-4px); }
+.pl-ccard:hover .pl-combo-simg.i-2 { transform: rotate(12deg) translateX(4px); }
+.pl-ccard-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+.pl-ccard-badges { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow: hidden; min-height: 22px; }
+.pl-ccard-tag { display: inline-flex; align-items: center; gap: 4px; font-size: .62rem; font-weight: 800; letter-spacing: .2px; text-transform: uppercase; color: #c2410c; background: #ffedd5; padding: 3px 8px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
+.pl-ccard-off { display: inline-flex; align-items: center; font-size: .62rem; font-weight: 800; color: #fff; background: linear-gradient(135deg, #f43f5e 0%, #dc2626 100%); padding: 3px 8px; border-radius: 999px; box-shadow: 0 3px 8px rgba(220, 38, 38, .25); white-space: nowrap; flex-shrink: 0; }
+.pl-ccard-count { display: inline-flex; align-items: center; font-size: .64rem; font-weight: 700; color: #334155; background: #e2e8f0; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+.pl-ccard-title { margin: 0; font-size: 1.05rem; font-weight: 800; color: #0f172a; line-height: 1.25; }
+.pl-ccard-price-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.85); border: 1px solid #fed7aa; height: 42px; box-sizing: border-box; }
+.pl-ccard-pcol { display: flex; flex-direction: column; justify-content: center; line-height: 1.15; }
+.pl-ccard-pcol.right { align-items: flex-end; margin-left: auto; }
+.pl-ccard-plabel { font-size: .58rem; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: #94a3b8; }
+.pl-ccard-plabel.net { color: #ea580c; }
+.pl-ccard-pdiv { width: 1px; height: 22px; background: #fed7aa; flex-shrink: 0; }
+.pl-ccard-price { font-size: 1.12rem; font-weight: 800; color: #ea580c; letter-spacing: -.2px; line-height: 1.1; white-space: nowrap; }
+.pl-ccard-mrp { font-size: .8rem; color: #94a3b8; text-decoration: line-through; font-weight: 600; white-space: nowrap; }
+.pl-ccard-save-row { display: flex; align-items: center; }
+.pl-ccard-save { font-size: .66rem; font-weight: 700; color: #15803d; background: #dcfce7; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.pl-ccard-btns { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.pl-ccard-view { min-width: 82px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1.5px solid #fdba74; background: #fff; color: #c2410c; font-weight: 700; font-size: .76rem; cursor: pointer; font-family: 'Poppins', 'Noto Sans Tamil', sans-serif; white-space: nowrap; transition: all .2s ease; }
+.pl-ccard-view:hover { background: #fff7ed; border-color: #ea580c; }
+.pl-ccard-add { flex: 1; min-width: 0; height: 34px; border-radius: 10px !important; }
+.pl-ccard-btns .pl-stepper { flex: 1; height: 34px; border-radius: 10px; }
+@media (max-width: 440px) {
+    .pl-ccard { flex-direction: column; gap: 10px; }
+    .pl-ccard-visual { flex: none; width: 100%; box-sizing: border-box; padding: 12px; }
+    .pl-ccard-price { font-size: 1.25rem; }
+}
 .pl-combo-thumbs { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; }
 .pl-combo-thumb { width: 46px; height: 46px; flex: 0 0 auto; border-radius: 10px; background: #fff; border: 1px solid #eceff5; box-shadow: 0 2px 6px rgba(15, 23, 42, .08); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .pl-combo-thumb img { width: 100%; height: 100%; object-fit: contain; border-radius: 0; }
-.pl-combo-items { display: inline-flex; align-items: center; height: 26px; box-sizing: border-box; font-size: .7rem; font-weight: 800; color: #fff; padding: 0 10px; border-radius: 999px; background: #1e293b; margin-left: auto; }
-.pl-combo-view { display: inline-flex; align-items: center; height: 26px; box-sizing: border-box; font-size: .7rem; font-weight: 800; letter-spacing: .2px; color: #fff; padding: 0 12px; border: none; border-radius: 999px; cursor: pointer; font-family: 'Poppins', sans-serif; background: linear-gradient(135deg, #f43f5e 0%, #dc2626 100%); box-shadow: 0 5px 10px rgba(220, 38, 38, .28); transition: transform .15s ease; }
+.pl-combo-items { display: inline-flex; align-items: center; justify-content: center; height: 22px; max-width: 48%; box-sizing: border-box; font-size: .62rem; font-weight: 800; color: #fff; padding: 0 7px; border-radius: 999px; background: #1e293b; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; font-family: 'Poppins', 'Noto Sans Tamil', sans-serif; }
+.pl-combo-view { display: inline-flex; align-items: center; justify-content: center; height: 22px; max-width: 52%; box-sizing: border-box; font-size: .62rem; font-weight: 800; letter-spacing: .1px; color: #fff; padding: 0 8px; border: none; border-radius: 999px; cursor: pointer; font-family: 'Poppins', 'Noto Sans Tamil', sans-serif; background: linear-gradient(135deg, #f43f5e 0%, #dc2626 100%); box-shadow: 0 4px 8px rgba(220, 38, 38, .26); transition: transform .15s ease; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
 .pl-combo-view:hover { transform: translateY(-1px); }
 .pl-combo-view:active { transform: scale(.96); }
 .pl-modal-back { position: fixed; inset: 0; z-index: 2000; background: rgba(15, 23, 42, .55); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; animation: plPop .18s ease; }
@@ -296,8 +347,9 @@ const css = `
 `;
 
 
-export default function ProductList({ products, onEdit, onCartDrawerChange, drawerTop = 76, customerData, orderItems }: ProductListProps) {
+export default function ProductList({ products, onEdit, onCartDrawerChange, drawerTop = 76, customerData, orderItems, readOnly = false }: ProductListProps) {
     const { isAdmin } = useAuth();
+    const { isTamil, t, translateCategory } = useLanguage();
     const location = useLocation();
     const [cart, setCart] = useState<Record<string, number>>({});
     // Local state to track active/inactive status for each product (defaults to true)
@@ -618,7 +670,7 @@ export default function ProductList({ products, onEdit, onCartDrawerChange, draw
     return (
         <>
             <style>{css}</style>
-            <div ref={layoutRef} className={`pl-layout ${drawerOpen && !isProductDetailsPage ? 'drawer-open' : ''}`}>
+            <div ref={layoutRef} className={`pl-layout ${drawerOpen && !isProductDetailsPage && !readOnly ? 'drawer-open' : ''} ${readOnly ? 'pl-readonly' : ''}`}>
                 <div className="pl-wrap">
                     <div className={`pl-sticky-header ${isProductDetailsPage ? 'static-mode' : ''}`}>
                         {!isProductDetailsPage && (
@@ -653,77 +705,100 @@ export default function ProductList({ products, onEdit, onCartDrawerChange, draw
                                 <div className="pl-sec-head">
                                     <h2 className="pl-sec-title">
                                         <span className="pl-sec-bar" style={{ backgroundColor: tint.accent }} />
-                                        {COMBO_TYPE}
+                                        {translateCategory(COMBO_TYPE)}
                                     </h2>
                                     <div className="pl-sec-right">
-                                        {maxPct > 0 && <span className="pl-sec-pill">Up to {maxPct}% off</span>}
+                                        {maxPct > 0 && (
+                                            <span className="pl-sec-pill">
+                                                {isTamil ? `${maxPct}% வரை தள்ளுபடி` : `Up to ${maxPct}% off`}
+                                            </span>
+                                        )}
                                         <span className="pl-sec-count">{combos.length}</span>
                                     </div>
                                 </div>
 
                                 <div className="pl-gridbox">
-                                    <div className="pl-grid">
+                                    <div className="pl-combo-grid">
                                         {combos.map((c, index) => {
                                             const qty = cart[c.key] || 0;
                                             return (
                                                 <div
                                                     id={`prod-${c.key}`}
                                                     key={c.key}
-                                                    className={`pl-card ${qty > 0 ? "in-cart" : ""}`}
+                                                    className={`pl-ccard ${qty > 0 ? "in-cart" : ""}`}
                                                     style={{ animationDelay: `${Math.min(index, 8) * 50}ms` }}
                                                 >
-                                                    <div className="pl-media">
-                                                        <div className="pl-top">
-                                                            <button className="pl-combo-view" onClick={() => setViewCombo(c)}>View Offer</button>
-                                                            <span className="pl-combo-items">{c.totalProducts} items</span>
-                                                        </div>
-
+                                                    {/* Left Stacked Visual Showcase */}
+                                                    <div className="pl-ccard-visual">
                                                         {c.images.length > 0 ? (
-                                                            <div className="pl-combo-thumbs">
+                                                            <div className="pl-combo-stack">
                                                                 {c.images.slice(0, 3).map((img, i) => (
-                                                                    <div className="pl-combo-thumb" key={i}>
+                                                                    <div className={`pl-combo-simg i-${i}`} key={i}>
                                                                         <img src={img} alt={`Combo ${c.target} product ${i + 1}`} />
                                                                     </div>
                                                                 ))}
                                                             </div>
                                                         ) : (
-                                                            <div className="pl-noimg">
-                                                                <span style={{ fontSize: "2rem" }}>🎁</span>
-                                                                Combo Offer
-                                                            </div>
+                                                            <span style={{ fontSize: "2.4rem" }}>🎁</span>
                                                         )}
+                                                        <span className="pl-ccard-count">
+                                                            {c.totalProducts} {t("items")}
+                                                        </span>
                                                     </div>
 
-                                                    <div className="pl-body">
-                                                        <h3 className="pl-name" title={`Combo Offer ₹${c.target}`}>
-                                                            Combo ₹{c.target}
+                                                    {/* Right Details & Actions */}
+                                                    <div className="pl-ccard-body">
+                                                        <div className="pl-ccard-badges">
+                                                            <span className="pl-ccard-tag">🎁 {t("comboPrefix")}</span>
+                                                            {c.pct > 0 && (
+                                                                <span className="pl-ccard-off">{c.pct}% {isTamil ? "சலுகை" : "OFF"}</span>
+                                                            )}
+                                                        </div>
+
+                                                        <h3 className="pl-ccard-title" title={`Combo Offer ₹${c.target}`}>
+                                                            {isTamil ? "காம்போ பேக்" : "Combo Pack"}
                                                         </h3>
 
-                                                        <div className="pl-actions">
-                                                            {qty === 0 ? (
-                                                                <button className="pl-add" onClick={() => addToCart(c.key)}>
-                                                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                                                        <circle cx="9" cy="21" r="1"></circle>
-                                                                        <circle cx="20" cy="21" r="1"></circle>
-                                                                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-                                                                    </svg>
-                                                                    Add to Cart
-                                                                </button>
-                                                            ) : (
-                                                                <div className="pl-stepper">
-                                                                    <button className="pl-step-btn" onClick={() => decrease(c.key)} aria-label="Decrease quantity">
-                                                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-                                                                            <line x1="5" y1="12" x2="19" y2="12" />
+                                                        <div className="pl-ccard-price-row">
+                                                            <span className="pl-ccard-plabel net">NET</span>
+                                                            <span className="pl-ccard-price">₹{c.target.toLocaleString("en-IN")}</span>
+                                                        </div>
+
+                                                        <div className="pl-ccard-btns">
+                                                            <button
+                                                                type="button"
+                                                                className="pl-ccard-view"
+                                                                onClick={() => setViewCombo(c)}
+                                                            >
+                                                                {t("viewOffer")}
+                                                            </button>
+
+                                                            {!readOnly && (
+                                                                qty === 0 ? (
+                                                                    <button className="pl-add pl-ccard-add" onClick={() => addToCart(c.key)}>
+                                                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                                                            <circle cx="9" cy="21" r="1"></circle>
+                                                                            <circle cx="20" cy="21" r="1"></circle>
+                                                                            <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
                                                                         </svg>
+                                                                        {t("addToCart")}
                                                                     </button>
-                                                                    <span className="pl-qty">{qty}</span>
-                                                                    <button className="pl-step-btn" onClick={() => increase(c.key)} aria-label="Increase quantity">
-                                                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-                                                                            <line x1="12" y1="5" x2="12" y2="19" />
-                                                                            <line x1="5" y1="12" x2="19" y2="12" />
-                                                                        </svg>
-                                                                    </button>
-                                                                </div>
+                                                                ) : (
+                                                                    <div className="pl-stepper">
+                                                                        <button className="pl-step-btn" onClick={() => decrease(c.key)} aria-label="Decrease quantity">
+                                                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+                                                                                <line x1="5" y1="12" x2="19" y2="12" />
+                                                                            </svg>
+                                                                        </button>
+                                                                        <span className="pl-qty">{qty}</span>
+                                                                        <button className="pl-step-btn" onClick={() => increase(c.key)} aria-label="Increase quantity">
+                                                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+                                                                                <line x1="12" y1="5" x2="12" y2="19" />
+                                                                                <line x1="5" y1="12" x2="19" y2="12" />
+                                                                            </svg>
+                                                                        </button>
+                                                                    </div>
+                                                                )
                                                             )}
                                                         </div>
                                                     </div>
@@ -747,10 +822,14 @@ export default function ProductList({ products, onEdit, onCartDrawerChange, draw
                                 <div className="pl-sec-head">
                                     <h2 className="pl-sec-title">
                                         <span className="pl-sec-bar" style={{ backgroundColor: tint.accent }} />
-                                        {type}
+                                        {translateCategory(type)}
                                     </h2>
                                     <div className="pl-sec-right">
-                                        {maxOffer > 0 && <span className="pl-sec-pill">Up to {maxOffer}% off</span>}
+                                        {maxOffer > 0 && (
+                                            <span className="pl-sec-pill">
+                                                {isTamil ? `${maxOffer}% வரை தள்ளுபடி` : `Up to ${maxOffer}% off`}
+                                            </span>
+                                        )}
                                         <span className="pl-sec-count">{items.length}</span>
                                     </div>
                                 </div>
@@ -781,7 +860,7 @@ export default function ProductList({ products, onEdit, onCartDrawerChange, draw
                                                                         <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
                                                                         <line x1="7" y1="7" x2="7.01" y2="7" />
                                                                     </svg>
-                                                                    {offerValue}% OFF
+                                                                    {offerValue}% {t("off")}
                                                                 </span>
                                                             ) : <span />}
                                                             {onEdit && isProductDetailsPage && (
@@ -808,7 +887,7 @@ export default function ProductList({ products, onEdit, onCartDrawerChange, draw
                                                                     <circle cx="8.5" cy="8.5" r="1.5" />
                                                                     <polyline points="21 15 16 10 5 21" />
                                                                 </svg>
-                                                                No Image Available
+                                                                {t("noImage")}
                                                             </div>
                                                         )}
                                                     </div>
@@ -817,8 +896,19 @@ export default function ProductList({ products, onEdit, onCartDrawerChange, draw
                                                         <h3 className="pl-name" title={product.product_name}>{product.product_name}</h3>
 
                                                         <div className="pl-price">
-                                                            <span className="pl-net">₹{product.net_amount}</span>
-                                                            {hasOffer ? <span className="pl-mrp">₹{product.mrp_price}</span> : null}
+                                                            {hasOffer && (
+                                                                <>
+                                                                    <div className="pl-pcol left">
+                                                                        <span className="pl-plabel">MRP</span>
+                                                                        <span className="pl-mrp">₹{Number(product.mrp_price).toLocaleString("en-IN")}</span>
+                                                                    </div>
+                                                                    <span className="pl-pdiv" />
+                                                                </>
+                                                            )}
+                                                            <div className="pl-pcol right">
+                                                                <span className="pl-plabel net">NET</span>
+                                                                <span className="pl-net">₹{Number(product.net_amount).toLocaleString("en-IN")}</span>
+                                                            </div>
                                                         </div>
 
                                                         <div className="pl-actions">
@@ -831,7 +921,7 @@ export default function ProductList({ products, onEdit, onCartDrawerChange, draw
                                                                         style={{ opacity: isActive ? 0.6 : 1, cursor: isActive ? 'not-allowed' : 'pointer' }}
                                                                         onClick={() => handleStatusUpdate(product, true)}
                                                                     >
-                                                                        Solid In
+                                                                        {t("solidIn")}
                                                                     </button>
                                                                     <button
                                                                         className={`pl-toggle-btn ${!isActive ? 'pl-toggle-inactive' : 'pl-toggle-idle'}`}
@@ -839,7 +929,7 @@ export default function ProductList({ products, onEdit, onCartDrawerChange, draw
                                                                         style={{ opacity: !isActive ? 0.6 : 1, cursor: !isActive ? 'not-allowed' : 'pointer' }}
                                                                         onClick={() => handleStatusUpdate(product, false)}
                                                                     >
-                                                                        Solid Out
+                                                                        {t("solidOut")}
                                                                     </button>
                                                                 </>
                                                             ) : (
@@ -852,7 +942,7 @@ export default function ProductList({ products, onEdit, onCartDrawerChange, draw
                                                                                 <circle cx="20" cy="21" r="1"></circle>
                                                                                 <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
                                                                             </svg>
-                                                                            Add to Cart
+                                                                            {t("addToCart")}
                                                                         </button>
                                                                     ) : (
                                                                         <div className="pl-stepper">
@@ -937,7 +1027,7 @@ export default function ProductList({ products, onEdit, onCartDrawerChange, draw
                 </div>
             )}
 
-            {!isProductDetailsPage && !drawerOpen && cartItems.length > 0 && (
+            {!readOnly && !isProductDetailsPage && !drawerOpen && cartItems.length > 0 && (
                 <button
                     className="pl-cart-fab"
                     onClick={() => setDrawerOpen(true)}

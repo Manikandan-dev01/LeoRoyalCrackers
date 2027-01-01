@@ -15,6 +15,7 @@ import useIsMobile from "../../../hooks/useIsMobile";
 import ContactUs from "../components/ContactUs";
 import { useAuth } from "../../../context/AuthContext";
 import { showSuccessToast, showErrorToast } from "../../../utils/toast";
+import LightCrackersBackground from "../../../components/LightCrackersBackground";
 
 const NAVBAR_HEIGHT = 60;
 
@@ -147,8 +148,10 @@ export default function Home() {
             position: "relative",
             zIndex: 2,
             overflow: "hidden",
+            backgroundColor: isAdminRoute ? "#fffcf7" : undefined,
           }}
         >
+          {isAdminRoute && <LightCrackersBackground />}
           {!isCompact && (
             <button
               onClick={prevSlide}
@@ -226,6 +229,7 @@ export default function Home() {
             onTouchEnd={handleTouchEnd}
             style={{
               position: "relative",
+              zIndex: 1,
               width: "95%",
               margin: "0 auto",
               aspectRatio: "2.1 / 1",

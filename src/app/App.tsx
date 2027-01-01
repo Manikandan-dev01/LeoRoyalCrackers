@@ -7,25 +7,32 @@ import "react-toastify/dist/ReactToastify.css";
 import QueryProvider from "./providers/QueryProvider";
 import AuthProvider from "./providers/AuthProvider";
 import AppRoutes from "./routes/AppRoutes";
+import { LanguageProvider } from "../context/LanguageContext";
+import { CustomerProvider } from "../context/CustomerContext";
 
 const App: React.FC = () => (
   <QueryProvider>
-    <AuthProvider>
-      <Router>
-        <CssBaseline />
-        <ToastContainer
-          position="top-right"
-          autoClose={3000}
-          limit={4}
-          newestOnTop
-          closeOnClick
-          pauseOnHover
-          draggable
-          theme="colored"
-        />
-        <AppRoutes />
-      </Router>
-    </AuthProvider>
+    <LanguageProvider>
+      <CustomerProvider>
+        <AuthProvider>
+          <Router>
+            <CssBaseline />
+            <ToastContainer
+              position="top-right"
+              autoClose={2800}
+              limit={4}
+              newestOnTop
+              closeOnClick
+              pauseOnHover
+              draggable
+              theme="light"
+              toastClassName="leo-toast"
+            />
+            <AppRoutes />
+          </Router>
+        </AuthProvider>
+      </CustomerProvider>
+    </LanguageProvider>
   </QueryProvider>
 );
 

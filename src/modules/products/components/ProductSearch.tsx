@@ -1,3 +1,5 @@
+import { useLanguage } from "../../../context/LanguageContext";
+
 export default function ProductSearch({
     searchQuery,
     onSearch,
@@ -5,6 +7,7 @@ export default function ProductSearch({
     searchQuery: string;
     onSearch: (val: string) => void;
 }) {
+    const { t } = useLanguage();
     return (
         <>
             <style>{`
@@ -51,7 +54,7 @@ export default function ProductSearch({
                     <input
                         className="ps-input"
                         type="text"
-                        placeholder="Search product or type..."
+                        placeholder={t("searchPlaceholder")}
                         value={searchQuery}
                         onChange={(e) => onSearch(e.target.value)}
                         autoComplete="off"

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useLanguage } from "../../../context/LanguageContext";
 
 const LAT = 9.366417;
 const LNG = 77.882556;
@@ -11,6 +12,7 @@ const PHONE_NUMBERS = [
 const EMAIL = "info@LeoRoyal Crackers.com";
 
 export default function ContactUs() {
+  const { t } = useLanguage();
   /* ADDED: footer oda own width ah paathu mobile layout decide pannum
      (CSS cascade / viewport meta ku dependent illa) */
   const footerRef = useRef<HTMLElement | null>(null);
@@ -76,9 +78,7 @@ export default function ContactUs() {
               </div>
 
               <p className="leo-description" style={m({ maxWidth: "none" })}>
-                Bringing light, happiness and celebration
-                to every special occasion with our quality
-                crackers and festive collections.
+                {t("brandDescription")}
               </p>
             </div>
           </div>
@@ -86,7 +86,7 @@ export default function ContactUs() {
           {/* Contact Details */}
           {/* Contact Details */}
           <div className="leo-contact-info leo-divider-col" style={dividerStyle}>
-            <h3>CONTACT US</h3>
+            <h3>{t("contactUsHeading")}</h3>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
               {PHONE_NUMBERS.map((phone, index) => (
@@ -114,7 +114,7 @@ export default function ContactUs() {
 
           {/* Address */}
           <div className="leo-address-info leo-divider-col" style={dividerStyle}>
-            <h3>ADDRESS</h3>
+            <h3>{t("addressHeading")}</h3>
             <div className="leo-detail address-detail">
               <span className="leo-detail-icon">⌖</span>
               <p>

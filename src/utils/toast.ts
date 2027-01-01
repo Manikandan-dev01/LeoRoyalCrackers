@@ -2,25 +2,19 @@
  * src/utils/toast.ts
  *
  * Centralized reusable Toast notification utility for the entire project.
- * Uses react-toastify with sleek custom glass-card styling defined in src/index.css.
+ * Uses react-toastify with modern white glass-card styling & colored accents defined in src/index.css.
  */
 
 import { toast, type ToastOptions } from "react-toastify";
 
 const defaultOptions: ToastOptions = {
   position: "top-right",
-  autoClose: 3000,
+  autoClose: 2800,
   hideProgressBar: false,
   closeOnClick: true,
   pauseOnHover: true,
   draggable: true,
-  theme: "colored",
-  style: {
-    fontFamily: "'Poppins', sans-serif",
-    fontSize: "0.9rem",
-    borderRadius: "10px",
-    boxShadow: "0 8px 24px rgba(0, 0, 0, 0.15)",
-  },
+  theme: "light",
 };
 
 /**

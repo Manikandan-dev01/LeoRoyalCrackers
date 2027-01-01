@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import Loader from "../../components/common/Loader/Loader";
 import AdminRoute from "../../routes/AdminRoute";
+import { useCustomer } from "../../context/CustomerContext";
 import { fetchShopStatus } from "../../modules/products/services/productsApi";
 
 // Feature pages
@@ -15,6 +16,17 @@ import Productdetails from "../../modules/products/pages/Productdetails";
 import CustomerDetails from "../../modules/customers/pages/CustomerDetails";
 import AddOffers from "../../modules/offers/pages/AddOffers";
 import InvoiceDetails from "../../modules/invoices/pages/InvoiceDetails";
+import CustomerWelcome from "../../modules/customer/pages/CustomerWelcome";
+import CustomerProducts from "../../modules/customer/pages/CustomerProducts";
+import CustomerOrders from "../../modules/customer/pages/CustomerOrders";
+
+const CustomerWelcomeGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { hasCustomerProfile } = useCustomer();
+  if (!hasCustomerProfile) {
+    return <CustomerWelcome />;
+  }
+  return <>{children}</>;
+};
 
 const CustomerHomeRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isShopOpen, setIsShopOpen] = useState<boolean | null>(null);
@@ -45,9 +57,12 @@ const CustomerHomeRoute: React.FC<{ children: React.ReactNode }> = ({ children }
 
 const AppRoutes: React.FC = () => (
   <Routes>
-    {/* 1. Customer Public Routes */}
-    <Route path="/" element={<CustomerHomeRoute><Home /></CustomerHomeRoute>} />
-    <Route path="/home" element={<CustomerHomeRoute><Home /></CustomerHomeRoute>} />
+    {/* 1. Customer Public Routes (Welcome gate checks localStorage customerDetails) */}
+    <Route path="/" element={<CustomerWelcomeGate><CustomerHomeRoute><Home /></CustomerHomeRoute></CustomerWelcomeGate>} />
+    <Route path="/home" element={<CustomerWelcomeGate><CustomerHomeRoute><Home /></CustomerHomeRoute></CustomerWelcomeGate>} />
+    <Route path="/products" element={<CustomerWelcomeGate><CustomerProducts /></CustomerWelcomeGate>} />
+    <Route path="/orders" element={<CustomerWelcomeGate><CustomerOrders /></CustomerWelcomeGate>} />
+    <Route path="/welcome" element={<CustomerWelcome />} />
 
     {/* 2. Admin GetStart Landing */}
     <Route path="/admin" element={<GetStart />} />
@@ -87,7 +102,7 @@ const AppRoutes: React.FC = () => (
     <Route path="/admin/CloseSession" element={<AdminRoute><CloseSession /></AdminRoute>} />
 
     {/* About Page */}
-    <Route path="/about" element={<About />} />
+    <Route path="/about" element={<CustomerWelcomeGate><About /></CustomerWelcomeGate>} />
     <Route path="/admin/about" element={<About />} />
     <Route path="/About" element={<About />} />
     <Route path="/Admin/About" element={<About />} />

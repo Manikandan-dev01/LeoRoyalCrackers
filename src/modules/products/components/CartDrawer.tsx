@@ -6,6 +6,7 @@ import { saveCustomerInTwoSteps } from '../../customers/services/customersApi';
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button } from '@mui/material';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
+import { useCustomer } from '../../../context/CustomerContext';
 import { showSuccessToast, showErrorToast } from '../../../utils/toast';
 
 export interface CartLine {
@@ -176,6 +177,7 @@ export default function CartDrawer({ cartItems, drawerOpen, setDrawerOpen, dynam
     const [showDetails, setShowDetails] = useState(false);
     const navigate = useNavigate();
     const { isAdmin } = useAuth();
+    const { customer: storedCustomer } = useCustomer();
     const location = useLocation();
     const isAdminRoute = location.pathname.toLowerCase().startsWith("/admin");
     const isAdminView = Boolean(isAdmin && isAdminRoute);
@@ -186,20 +188,26 @@ export default function CartDrawer({ cartItems, drawerOpen, setDrawerOpen, dynam
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // Auto-fill customer details from props or navigation state
+    // Auto-fill customer details from props, navigation state, or localStorage (customerDetails)
     useEffect(() => {
         const cust = customerData || (location.state as any)?.customerData;
         if (cust) {
             setOrder({
-                name: cust.name || cust.customerName || cust.cus_name || "",
-                mobile: cust.mobile || cust.cus_mobileNumber || "",
+                name: cust.name || cust.customerName || cust.cus_name || (!isAdminView ? storedCustomer?.customerName || "" : ""),
+                mobile: cust.mobile || cust.cus_mobileNumber || (!isAdminView ? storedCustomer?.customerPhoneNumber || "" : ""),
                 area: cust.area || "",
                 town: cust.town || cust.city || "",
                 state: cust.state || "Tamil Nadu",
                 note: cust.note || "",
             });
+        } else if (!isAdminView && storedCustomer) {
+            setOrder((prev) => ({
+                ...prev,
+                name: storedCustomer.customerName || prev.name,
+                mobile: storedCustomer.customerPhoneNumber || prev.mobile,
+            }));
         }
-    }, [customerData, location.state]);
+    }, [customerData, location.state, isAdminView, storedCustomer]);
 
     // Mobile: cart opens only when the customer taps "View Your bill" (not automatically when a product is added)
     const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 600px)").matches);

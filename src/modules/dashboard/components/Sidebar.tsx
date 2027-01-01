@@ -4,6 +4,7 @@ import logo from "../../../assets/finallogo.png";
 import ExitToAppIcon from '@mui/icons-material/ExitToApp';
 import useIsMobile from "../../../hooks/useIsMobile";
 import { useAuth } from "../../../context/AuthContext";
+import { useLanguage, type TranslationKey } from "../../../context/LanguageContext";
 import { showInfoToast } from "../../../utils/toast";
 
 interface SidebarProps {
@@ -12,21 +13,24 @@ interface SidebarProps {
   sidebarOpen?: boolean;
 }
 
-const menuSections = [
+const menuSections: {
+  titleKey: TranslationKey;
+  items: { labelKey: TranslationKey; path: string; badgeKey?: TranslationKey; icon: React.ReactNode }[];
+}[] = [
   {
-    title: "MAIN MENU",
+    titleKey: "mainMenu",
     items: [
-      { label: "Home", path: "/admin/home", icon: <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /> },
-      { label: "Product", path: "/productdetails", icon: <><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><line x1="3" y1="6" x2="21" y2="6" /><path d="M16 10a4 4 0 0 1-8 0" /></> },
-      { label: "AddOffers", path: "/addoffers", badge: "HOT", icon: <><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" /></> },
+      { labelKey: "home", path: "/admin/home", icon: <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /> },
+      { labelKey: "product", path: "/productdetails", icon: <><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><line x1="3" y1="6" x2="21" y2="6" /><path d="M16 10a4 4 0 0 1-8 0" /></> },
+      { labelKey: "addOffers", path: "/addoffers", badgeKey: "hot", icon: <><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" /><line x1="7" y1="7" x2="7.01" y2="7" /></> },
     ],
   },
   {
-    title: "STORE MANAGEMENT",
+    titleKey: "storeManagement",
     items: [
-      { label: "Customer", path: "/Customer", icon: <><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></> },
-      { label: "Invoice", path: "/invoice", icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><polyline points="10 9 9 9 8 9" /></> },
-      { label: "About", path: "/about", icon: <><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></> },
+      { labelKey: "customer", path: "/Customer", icon: <><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></> },
+      { labelKey: "invoice", path: "/invoice", icon: <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /><line x1="16" y1="13" x2="8" y2="13" /><line x1="16" y1="17" x2="8" y2="17" /><polyline points="10 9 9 9 8 9" /></> },
+      { labelKey: "about", path: "/admin/about", icon: <><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></> },
     ],
   },
 ];
@@ -66,6 +70,7 @@ export default function Sidebar({ open, onClose, sidebarOpen }: SidebarProps) {
   const location = useLocation();
   const isMobile = useIsMobile();
   const { user, logout } = useAuth();
+  const { t } = useLanguage();
 
   const handleLogout = () => {
     logout();
@@ -132,7 +137,7 @@ export default function Sidebar({ open, onClose, sidebarOpen }: SidebarProps) {
             </div>
             <div className="rgk-brand-text">
               <span className="rgk-brand-name">Leo Royal Crackers</span>
-              <span className="rgk-brand-tag">Sparkle more, spend less</span>
+              <span className="rgk-brand-tag">{t("tagline")}</span>
             </div>
           </div>
 
@@ -168,7 +173,7 @@ export default function Sidebar({ open, onClose, sidebarOpen }: SidebarProps) {
         {/* Menu Sections */}
         <div style={{ display: "flex", flexDirection: "column", gap: "10px", flexGrow: 1 }}>
           {menuSections.map((sec) => (
-            <div key={sec.title}>
+            <div key={sec.titleKey}>
               <div style={{
                 fontSize: ".68rem",
                 fontWeight: 700,
@@ -177,7 +182,7 @@ export default function Sidebar({ open, onClose, sidebarOpen }: SidebarProps) {
                 margin: "10px 0 6px 8px",
                 textTransform: "uppercase"
               }}>
-                {sec.title}
+                {t(sec.titleKey)}
               </div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
@@ -188,7 +193,7 @@ export default function Sidebar({ open, onClose, sidebarOpen }: SidebarProps) {
 
                   return (
                     <div
-                      key={item.label}
+                      key={item.labelKey}
                       className={`rgk-item ${isActive ? "active" : ""}`}
                       onClick={() => handleNavigate(item.path)}
                     >
@@ -197,8 +202,8 @@ export default function Sidebar({ open, onClose, sidebarOpen }: SidebarProps) {
                           {item.icon}
                         </svg>
                       </div>
-                      <span style={{ flex: 1 }}>{item.label}</span>
-                      {item.badge && (
+                      <span style={{ flex: 1 }}>{t(item.labelKey)}</span>
+                      {item.badgeKey && (
                         <span style={{
                           fontSize: "0.62rem",
                           fontWeight: 800,
@@ -208,7 +213,7 @@ export default function Sidebar({ open, onClose, sidebarOpen }: SidebarProps) {
                           color: "#ffffff",
                           boxShadow: "0 2px 4px rgba(234, 88, 12, 0.25)"
                         }}>
-                          {item.badge}
+                          {t(item.badgeKey)}
                         </span>
                       )}
                     </div>
@@ -263,7 +268,7 @@ export default function Sidebar({ open, onClose, sidebarOpen }: SidebarProps) {
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "0.7rem", color: "#16a34a", fontWeight: 600 }}>
                   <span style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#16a34a", display: "inline-block" }}></span>
-                  Admin Access
+                  {t("adminAccess")}
                 </div>
               </div>
             </div>
@@ -277,7 +282,7 @@ export default function Sidebar({ open, onClose, sidebarOpen }: SidebarProps) {
               borderRadius: "6px",
               textAlign: "center"
             }}>
-              🎆 Diwali Season 2026 • Sattur
+              {t("seasonBadge")}
             </div>
           </div>
 
@@ -311,7 +316,7 @@ export default function Sidebar({ open, onClose, sidebarOpen }: SidebarProps) {
             }}
           >
             <ExitToAppIcon style={{ fontSize: "18px" }} />
-            <span>Logout Session</span>
+            <span>{t("logoutSession")}</span>
           </button>
 
           <div style={{
