@@ -11,6 +11,7 @@ import useIsMobile from "../../../hooks/useIsMobile";
 import { useAuth } from "../../../context/AuthContext";
 import { useLanguage } from "../../../context/LanguageContext";
 import { useCustomer } from "../../../context/CustomerContext";
+import { useShopStatus } from "../../../context/ShopStatusContext";
 import CustomerSidebar from "../../customer/components/CustomerSidebar";
 import {
   isValidPhoneNumber,
@@ -83,6 +84,7 @@ export default function Navbar({
   const { isAdmin, logout } = useAuth();
   const { isTamil, toggleLanguage, t } = useLanguage();
   const { customer, updateCustomer } = useCustomer();
+  const { isShopOpen, shopId: ctxShopId, setShopOpenLocal } = useShopStatus();
 
   const [customerMenuAnchor, setCustomerMenuAnchor] = useState<null | HTMLElement>(null);
   const [customerSidebarOpen, setCustomerSidebarOpen] = useState(false);
@@ -130,8 +132,9 @@ export default function Navbar({
   const isInvoice = path.includes("invoice");
   const isAbout = path.includes("about");
   const isAdminAbout = path.startsWith("/admin/about");
+  const isAdminSignup = path.startsWith("/admin/signup");
 
-  const isDetailsPage = isProductDetails || isCustomer || isAddOffers || isInvoice || isAdminAbout;
+  const isDetailsPage = isProductDetails || isCustomer || isAddOffers || isInvoice || isAdminAbout || isAdminSignup;
   const isAdminRoute = path.startsWith("/admin") || isDetailsPage;
   const isCustomerView = !isAdminRoute;
 
@@ -188,6 +191,15 @@ export default function Navbar({
     }
   };
 
+  useEffect(() => {
+    if (typeof isShopOpen === "boolean") {
+      setIsActive(isShopOpen);
+    }
+    if (ctxShopId !== null) {
+      setShopId(ctxShopId);
+    }
+  }, [isShopOpen, ctxShopId]);
+
   const handleToggle = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const newValue = e.target.checked;
     setIsActive(newValue);
@@ -196,6 +208,8 @@ export default function Navbar({
     if (shopId !== null) {
       try {
         await updateShopStatus(shopId, newValue ? 1 : 0);
+        // Broadcast immediately to Customer screens (same tab & other tabs) without page refresh
+        setShopOpenLocal(newValue, shopId);
 
         // --- Success Toast ---
         showSuccessToast(`Shop is now ${newValue ? "Active" : "Closed"}!`, {

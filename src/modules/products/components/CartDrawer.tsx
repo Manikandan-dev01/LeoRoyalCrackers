@@ -273,8 +273,8 @@ export default function CartDrawer({ cartItems, drawerOpen, setDrawerOpen, dynam
                 total_products: calculatedTotalProducts,
                 total_mrp: calculatedTotalMrp,
                 total_net_amount: calculatedTotalNet,
-                Payment: 'No',
-                sentTocustomer: 'Pending',
+                Payment: isAdminView ? 'Yes' : 'No',
+                sentTocustomer: isAdminView ? 'Completed' : 'Pending',
                 flag: true
             };
 
