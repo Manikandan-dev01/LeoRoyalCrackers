@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import confetti from "canvas-confetti";
@@ -7,11 +7,16 @@ import type { Variants } from "framer-motion";
 import bgImage from "../../../assets/images4.jpg";
 import LocalFireDepartmentIcon from "@mui/icons-material/LocalFireDepartment";
 import PersonOutlineIcon from "@mui/icons-material/PersonOutlined";
+import BadgeOutlinedIcon from "@mui/icons-material/BadgeOutlined";
+import EmailOutlinedIcon from "@mui/icons-material/EmailOutlined";
 import CakeOutlinedIcon from "@mui/icons-material/CakeOutlined";
 import WcOutlinedIcon from "@mui/icons-material/WcOutlined";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
+import PhoneOutlinedIcon from "@mui/icons-material/PhoneOutlined";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import type { SxProps, Theme } from "@mui/material";
 
 import {
@@ -27,12 +32,18 @@ import {
 } from "@mui/material";
 import { loginAdmin, createSignUp, getApiErrorMessage, signUpKeys } from "../services/authApi";
 import { useAuth } from "../../../context/AuthContext";
+import { useCustomer } from "../../../context/CustomerContext";
+import { useShopStatus } from "../../../context/ShopStatusContext";
+import {
+  isValidPhoneNumber,
+  normalizePhoneNumber,
+} from "../../../utils/customerStorage";
 import { showSuccessToast, showErrorToast, showWarningToast } from "../../../utils/toast";
 
 const BODY_FONT = "'Poppins', 'Inter', 'Segoe UI', sans-serif";
 
 export interface AuthCardProps {
-  initialMode: "login" | "signup";
+  initialMode: "customer" | "login" | "signup";
 }
 
 const cardVariants: Variants = {
@@ -133,17 +144,30 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
   const reduceMotion = useReducedMotion();
   const queryClient = useQueryClient();
   const { login } = useAuth();
+  const { customer, updateCustomer } = useCustomer();
+  const { isShopOpen } = useShopStatus();
 
-  const [mode, setMode] = useState<"login" | "signup">(initialMode);
+  const [mode, setMode] = useState<"customer" | "login" | "signup">(initialMode);
+
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
+
+  // Customer Welcome state
+  const [custName, setCustName] = useState(customer?.customerName || "");
+  const [custPhone, setCustPhone] = useState(customer?.customerPhoneNumber || "");
+  const [custErrors, setCustErrors] = useState<{ name?: string; phone?: string }>({});
 
   // Login state
   const [loginUsername, setLoginUsername] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [showLoginPassword, setShowLoginPassword] = useState(false);
 
-  // SignUp state
+  // SignUp state (preserving all existing fields + Full Name & Email)
   const [formData, setFormData] = useState({
+    fullName: "",
     username: "",
+    email: "",
     age: "",
     gender: "",
     password: "",
@@ -153,13 +177,48 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
   const [showSignupPassword, setShowSignupPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
-  const switchMode = (nextMode: "login" | "signup") => {
+  const switchMode = (nextMode: "customer" | "login" | "signup") => {
     if (nextMode === mode) return;
     setSignupError(null);
+    setCustErrors({});
     setMode(nextMode);
-    // Keep browser URL in sync without remounting or refreshing
-    const nextUrl = nextMode === "login" ? "/admin/login" : "/signup";
+    // Update browser URL cleanly without remounting or refreshing the card
+    const nextUrl =
+      nextMode === "customer"
+        ? "/welcome"
+        : nextMode === "login"
+        ? "/login"
+        : "/admin/signup";
     window.history.replaceState(null, "", nextUrl);
+  };
+
+  const handleCustomerSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const next: { name?: string; phone?: string } = {};
+    const trimmedName = custName.trim();
+    const cleanedPhone = normalizePhoneNumber(custPhone);
+
+    if (!trimmedName) {
+      next.name = "Please enter your name.";
+    } else if (trimmedName.length < 2) {
+      next.name = "Name must be at least 2 characters.";
+    }
+
+    if (!cleanedPhone) {
+      next.phone = "Please enter your phone number.";
+    } else if (!isValidPhoneNumber(cleanedPhone)) {
+      next.phone = "Enter a valid 10-digit phone number.";
+    }
+
+    setCustErrors(next);
+    if (Object.keys(next).length > 0) return;
+
+    const saved = updateCustomer({
+      customerName: trimmedName,
+      customerPhoneNumber: cleanedPhone,
+    });
+    showSuccessToast(`Welcome, ${saved.customerName}!`);
+    navigate("/home", { replace: true });
   };
 
   /* ---------- Login mutation ---------- */
@@ -225,9 +284,19 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: signUpKeys.all });
       triggerConfetti();
-      showSuccessToast("Registration successful! Please sign in.");
-      setFormData({ username: "", age: "", gender: "", password: "", confirmPassword: "" });
-      switchMode("login");
+      showSuccessToast("Account created successfully!");
+      setSignupError(null);
+      setShowSignupPassword(false);
+      setShowConfirm(false);
+      setFormData({
+        fullName: "",
+        username: "",
+        email: "",
+        age: "",
+        gender: "",
+        password: "",
+        confirmPassword: "",
+      });
     },
     onError: (err) => {
       setSignupError(getApiErrorMessage(err));
@@ -239,14 +308,30 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
   const handleSignUpSubmit = () => {
     setSignupError(null);
 
+    const fullName = formData.fullName.trim();
+    const username = formData.username.trim();
+    const email = formData.email.trim();
+
     if (
-      !formData.username ||
+      !fullName ||
+      !username ||
+      !email ||
       !formData.age ||
       !formData.gender ||
       !formData.password ||
       !formData.confirmPassword
     ) {
-      setSignupError("Please fill out all fields.");
+      setSignupError("Please fill out all required fields.");
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setSignupError("Please enter a valid email address.");
+      return;
+    }
+
+    if (formData.password.length < 6) {
+      setSignupError("Password must be at least 6 characters.");
       return;
     }
 
@@ -256,7 +341,9 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
     }
 
     signUpMutation.mutate({
-      name: formData.username.trim(),
+      name: fullName,
+      username,
+      email,
       age: Number(formData.age),
       gender: formData.gender,
       password: formData.password,
@@ -293,6 +380,7 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
   });
 
   const isLogin = mode === "login";
+  const isCustomer = mode === "customer";
 
   return (
     <Box sx={styles.pageWrapper}>
@@ -371,34 +459,53 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
                     style={{ display: "flex", flexDirection: "column", alignItems: "center" }}
                   >
                     <Typography sx={styles.welcomeTitle}>
-                      {isLogin ? "Welcome Back!" : "Hello, Friend!"}
+                      {isCustomer
+                        ? "Happy Diwali!"
+                        : isLogin
+                        ? "Welcome Back!"
+                        : "Hello, Friend!"}
                     </Typography>
                     <Box sx={styles.heroRule} />
                     <Typography sx={styles.welcomeSubtitle}>
-                      {isLogin ? (
+                      {isCustomer ? (
                         <>
-                          To stay connected with us
+                          Explore factory-direct crackers,
                           <br />
-                          please login with your personal info
+                          festive combo offers &amp; quick
+                          <br />
+                          WhatsApp ordering.
+                        </>
+                      ) : isLogin ? (
+                        <>
+                          Admin portal sign in only.
+                          <br />
+                          Shopping as a customer?
                         </>
                       ) : (
                         <>
-                          Already have an admin account?
+                          Create an authorized admin account
                           <br />
-                          Sign in to manage orders and products
+                          to manage orders and products
                         </>
                       )}
                     </Typography>
 
-                    <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }}>
-                      <Button
-                        variant="outlined"
-                        onClick={() => switchMode(isLogin ? "signup" : "login")}
-                        sx={styles.outlinePillBtn}
-                      >
-                        {isLogin ? "SIGN UP" : "SIGN IN"}
-                      </Button>
-                    </motion.div>
+                    {(isCustomer || isLogin) && (
+                      <motion.div whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.96 }}>
+                        <Button
+                          variant="outlined"
+                          startIcon={
+                            isCustomer ? (
+                              <AdminPanelSettingsOutlinedIcon fontSize="small" />
+                            ) : undefined
+                          }
+                          onClick={() => switchMode(isCustomer ? "login" : "customer")}
+                          sx={styles.outlinePillBtn}
+                        >
+                          {isCustomer ? "ADMIN" : "CUSTOMER"}
+                        </Button>
+                      </motion.div>
+                    )}
                   </motion.div>
                 </AnimatePresence>
               </Box>
@@ -413,7 +520,136 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
               <Box sx={styles.mobileBottomAccent} />
 
               <AnimatePresence mode="wait">
-                {isLogin ? (
+                {isCustomer ? (
+                  <motion.div
+                    key="customer-form"
+                    initial={{ opacity: 0, x: 24 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -24 }}
+                    transition={{ duration: 0.24, ease: "easeOut" }}
+                    style={{
+                      position: "relative",
+                      zIndex: 1,
+                      width: "100%",
+                      display: "flex",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Box
+                      component="form"
+                      onSubmit={handleCustomerSubmit}
+                      noValidate
+                      sx={{ ...styles.formInner, maxWidth: "330px" }}
+                    >
+                      {isCustomer && isShopOpen === false && (
+                        <Box
+                          sx={{
+                            width: "100%",
+                            mb: 1.8,
+                            px: 1.6,
+                            py: 0.9,
+                            borderRadius: "12px",
+                            bgcolor: "#fef2f2",
+                            border: "1px solid #fecaca",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: 0.9,
+                            boxShadow: "0 4px 12px rgba(220, 38, 38, 0.08)",
+                          }}
+                        >
+                          <Box
+                            sx={{
+                              width: 8,
+                              height: 8,
+                              borderRadius: "50%",
+                              bgcolor: "#ef4444",
+                              flexShrink: 0,
+                              boxShadow: "0 0 0 3px rgba(239, 68, 68, 0.2)",
+                            }}
+                          />
+                          <Typography
+                            sx={{
+                              fontSize: "0.78rem",
+                              fontWeight: 700,
+                              color: "#b91c1c",
+                              fontFamily: BODY_FONT,
+                              textAlign: "center",
+                            }}
+                          >
+                            Shop is currently closed. Please check back soon!
+                          </Typography>
+                        </Box>
+                      )}
+
+                      <Typography sx={styles.formHeading}>welcome</Typography>
+                      <Typography sx={styles.formSubHeading}>
+                        Enter your details to start shopping
+                      </Typography>
+
+                      <Box sx={styles.inputStack}>
+                        <TextField
+                          fullWidth
+                          placeholder="Customer Name"
+                          variant="outlined"
+                          value={custName}
+                          onChange={(e) => {
+                            setCustName(e.target.value);
+                            if (custErrors.name) {
+                              setCustErrors((prev) => ({ ...prev, name: undefined }));
+                            }
+                          }}
+                          error={Boolean(custErrors.name)}
+                          helperText={custErrors.name}
+                          autoComplete="name"
+                          sx={styles.pillInput}
+                          slotProps={{ input: startIcon(<PersonOutlineIcon fontSize="small" />) }}
+                        />
+
+                        <TextField
+                          fullWidth
+                          placeholder="Customer Phone Number"
+                          type="tel"
+                          inputMode="numeric"
+                          variant="outlined"
+                          value={custPhone}
+                          onChange={(e) => {
+                            setCustPhone(normalizePhoneNumber(e.target.value));
+                            if (custErrors.phone) {
+                              setCustErrors((prev) => ({ ...prev, phone: undefined }));
+                            }
+                          }}
+                          error={Boolean(custErrors.phone)}
+                          helperText={custErrors.phone}
+                          autoComplete="tel"
+                          sx={styles.pillInput}
+                          slotProps={{
+                            htmlInput: { maxLength: 10 },
+                            input: startIcon(<PhoneOutlinedIcon fontSize="small" />),
+                          }}
+                        />
+                      </Box>
+
+                      <motion.div
+                        whileHover={{ scale: 1.03 }}
+                        whileTap={{ scale: 0.97 }}
+                        style={{ display: "flex", justifyContent: "center", marginTop: "22px" }}
+                      >
+                        <Button
+                          type="submit"
+                          sx={{ ...styles.submitPillBtn, minWidth: "220px" }}
+                          endIcon={<ArrowForwardIcon />}
+                        >
+                          WELCOME &amp; CONTINUE
+                        </Button>
+                      </motion.div>
+
+                      <Typography sx={styles.helperText}>
+                        Saved only in your browser for quick order autofill.
+                      </Typography>
+                    </Box>
+                  </motion.div>
+                ) : isLogin ? (
                   <motion.div
                     key="login-form"
                     initial={{ opacity: 0, x: 24 }}
@@ -429,6 +665,47 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
                     }}
                   >
                     <Box sx={{ ...styles.formInner, maxWidth: "310px" }}>
+                      {isCustomer && isShopOpen === false && (
+                        <Box
+                          sx={{
+                            width: "100%",
+                            mb: 1.8,
+                            px: 1.6,
+                            py: 0.9,
+                            borderRadius: "12px",
+                            bgcolor: "#fef2f2",
+                            border: "1px solid #fecaca",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: 0.9,
+                            boxShadow: "0 4px 12px rgba(220, 38, 38, 0.08)",
+                          }}
+                        >
+                          <Box
+                            sx={{
+                              width: 8,
+                              height: 8,
+                              borderRadius: "50%",
+                              bgcolor: "#ef4444",
+                              flexShrink: 0,
+                              boxShadow: "0 0 0 3px rgba(239, 68, 68, 0.2)",
+                            }}
+                          />
+                          <Typography
+                            sx={{
+                              fontSize: "0.78rem",
+                              fontWeight: 700,
+                              color: "#b91c1c",
+                              fontFamily: BODY_FONT,
+                              textAlign: "center",
+                            }}
+                          >
+                            Shop is currently closed. Please check back soon!
+                          </Typography>
+                        </Box>
+                      )}
+
                       <Typography sx={styles.formHeading}>welcome</Typography>
                       <Typography sx={styles.formSubHeading}>
                         Login in to your account to continue
@@ -491,17 +768,6 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
                           )}
                         </Button>
                       </motion.div>
-
-                      <Typography sx={styles.switchText}>
-                        Don&apos;t have an account?{" "}
-                        <Box
-                          component="span"
-                          onClick={() => switchMode("signup")}
-                          sx={styles.switchLink}
-                        >
-                          sign up
-                        </Box>
-                      </Typography>
                     </Box>
                   </motion.div>
                 ) : (
@@ -529,15 +795,41 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
                         <Box sx={{ gridColumn: "1 / -1" }}>
                           <TextField
                             fullWidth
-                            placeholder="Full Name / Username"
-                            name="username"
+                            placeholder="Full Name"
+                            name="fullName"
                             variant="outlined"
-                            value={formData.username}
+                            value={formData.fullName}
                             onChange={handleInputChange}
+                            autoComplete="name"
                             sx={styles.pillInput}
-                            slotProps={{ input: startIcon(<PersonOutlineIcon fontSize="small" />) }}
+                            slotProps={{ input: startIcon(<BadgeOutlinedIcon fontSize="small" />) }}
                           />
                         </Box>
+
+                        <TextField
+                          fullWidth
+                          placeholder="Username"
+                          name="username"
+                          variant="outlined"
+                          value={formData.username}
+                          onChange={handleInputChange}
+                          autoComplete="off"
+                          sx={styles.pillInput}
+                          slotProps={{ input: startIcon(<PersonOutlineIcon fontSize="small" />) }}
+                        />
+
+                        <TextField
+                          fullWidth
+                          placeholder="Email"
+                          name="email"
+                          type="email"
+                          variant="outlined"
+                          value={formData.email}
+                          onChange={handleInputChange}
+                          autoComplete="email"
+                          sx={styles.pillInput}
+                          slotProps={{ input: startIcon(<EmailOutlinedIcon fontSize="small" />) }}
+                        />
 
                         <TextField
                           fullWidth
@@ -593,6 +885,7 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
                           variant="outlined"
                           value={formData.password}
                           onChange={handleInputChange}
+                          autoComplete="new-password"
                           sx={styles.pillInput}
                           slotProps={{
                             input: {
@@ -614,6 +907,7 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
                           variant="outlined"
                           value={formData.confirmPassword}
                           onChange={handleInputChange}
+                          autoComplete="new-password"
                           sx={styles.pillInput}
                           slotProps={{
                             input: {
@@ -647,17 +941,6 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
                           )}
                         </Button>
                       </motion.div>
-
-                      <Typography sx={styles.switchText}>
-                        Already have an account?{" "}
-                        <Box
-                          component="span"
-                          onClick={() => switchMode("login")}
-                          sx={styles.switchLink}
-                        >
-                          sign in
-                        </Box>
-                      </Typography>
                     </Box>
                   </motion.div>
                 )}

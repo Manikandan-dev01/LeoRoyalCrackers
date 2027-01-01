@@ -15,6 +15,16 @@ export const createSignUp = async (payload: SignUpPayload): Promise<{ message: s
   return data;
 };
 
+/** Fetch all registered admin users for /admin/signup */
+export const fetchSignUpUsers = async (): Promise<SignUpUser[]> => {
+  const { data } = await axios.get(`${BASE_URL}Student/`);
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.data)) return data.data;
+  if (Array.isArray(data?.results)) return data.results;
+  if (Array.isArray(data?.users)) return data.users;
+  return [];
+};
+
 /** Admin Login – sends credentials to backend */
 export const loginAdmin = async (payload: LoginPayload): Promise<LoginResponse> => {
   const { data } = await axios.get(`${BASE_URL}Student/`, {

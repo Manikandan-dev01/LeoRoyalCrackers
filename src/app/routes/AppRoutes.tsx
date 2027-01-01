@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import Loader from "../../components/common/Loader/Loader";
 import AdminRoute from "../../routes/AdminRoute";
 import { useCustomer } from "../../context/CustomerContext";
-import { fetchShopStatus } from "../../modules/products/services/productsApi";
+import { useShopStatus } from "../../context/ShopStatusContext";
 
 // Feature pages
 import GetStart from "../../modules/auth/pages/GetStart";
@@ -29,24 +29,7 @@ const CustomerWelcomeGate: React.FC<{ children: React.ReactNode }> = ({ children
 };
 
 const CustomerHomeRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [isShopOpen, setIsShopOpen] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    const checkStatus = async () => {
-      try {
-        const data = await fetchShopStatus();
-        if (data && data.length > 0) {
-          setIsShopOpen(data[0].ShopFlag === 1);
-        } else {
-          setIsShopOpen(true);
-        }
-      } catch (error) {
-        console.error("Error fetching shop status:", error);
-        setIsShopOpen(true);
-      }
-    };
-    checkStatus();
-  }, []);
+  const { isShopOpen } = useShopStatus();
 
   if (isShopOpen === null) {
     return <Loader fullScreen message="Loading store..." />;
@@ -57,8 +40,8 @@ const CustomerHomeRoute: React.FC<{ children: React.ReactNode }> = ({ children }
 
 const AppRoutes: React.FC = () => (
   <Routes>
-    {/* 1. Customer Public Routes (Welcome gate checks localStorage customerDetails) */}
-    <Route path="/" element={<CustomerWelcomeGate><CustomerHomeRoute><Home /></CustomerHomeRoute></CustomerWelcomeGate>} />
+    {/* Root redirects automatically to the existing Welcome page */}
+    <Route path="/" element={<Navigate to="/welcome" replace />} />
     <Route path="/home" element={<CustomerWelcomeGate><CustomerHomeRoute><Home /></CustomerHomeRoute></CustomerWelcomeGate>} />
     <Route path="/products" element={<CustomerWelcomeGate><CustomerProducts /></CustomerWelcomeGate>} />
     <Route path="/orders" element={<CustomerWelcomeGate><CustomerOrders /></CustomerWelcomeGate>} />
@@ -78,9 +61,9 @@ const AppRoutes: React.FC = () => (
     <Route path="/Admin/login" element={<Login />} />
     <Route path="/login" element={<Login />} />
     <Route path="/Login" element={<Login />} />
-    <Route path="/admin/signup" element={<SignUp />} />
-    <Route path="/Admin/SignUp" element={<SignUp />} />
-    <Route path="/Admin/signup" element={<SignUp />} />
+    <Route path="/admin/signup" element={<AdminRoute><SignUp /></AdminRoute>} />
+    <Route path="/Admin/SignUp" element={<AdminRoute><SignUp /></AdminRoute>} />
+    <Route path="/Admin/signup" element={<AdminRoute><SignUp /></AdminRoute>} />
     <Route path="/signup" element={<SignUp />} />
     <Route path="/SignUp" element={<SignUp />} />
     <Route path="/Signup" element={<SignUp />} />
