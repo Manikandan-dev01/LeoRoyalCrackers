@@ -145,7 +145,7 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
   const reduceMotion = useReducedMotion();
   const queryClient = useQueryClient();
   const { login } = useAuth();
-  const { customer, updateCustomer } = useCustomer();
+  const { updateCustomer } = useCustomer();
   const { isShopOpen } = useShopStatus();
 
   const [mode, setMode] = useState<"customer" | "login" | "signup">(initialMode);
@@ -154,9 +154,9 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
     setMode(initialMode);
   }, [initialMode]);
 
-  // Customer Welcome state
-  const [custName, setCustName] = useState(customer?.customerName || "");
-  const [custPhone, setCustPhone] = useState(customer?.customerPhoneNumber || "");
+  // Customer Welcome state (always start empty; never prefill previous entries)
+  const [custName, setCustName] = useState("");
+  const [custPhone, setCustPhone] = useState("");
   const [custErrors, setCustErrors] = useState<{ name?: string; phone?: string }>({});
 
   // Login state
@@ -182,6 +182,24 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
     if (nextMode === mode) return;
     setSignupError(null);
     setCustErrors({});
+    if (nextMode === "customer") {
+      setCustName("");
+      setCustPhone("");
+    }
+    if (nextMode === "login") {
+      setLoginUsername("");
+      setLoginPassword("");
+      setShowLoginPassword(false);
+    }
+    if (nextMode === "customer") {
+      setCustName("");
+      setCustPhone("");
+    }
+    if (nextMode === "login") {
+      setLoginUsername("");
+      setLoginPassword("");
+      setShowLoginPassword(false);
+    }
     setMode(nextMode);
     // Update browser URL cleanly without remounting or refreshing the card
     const nextUrl =
@@ -718,6 +736,7 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
                         <TextField
                           fullWidth
                           placeholder="Customer Name"
+                          name="customer_entry_name"
                           variant="outlined"
                           value={custName}
                           onChange={(e) => {
@@ -728,7 +747,7 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
                           }}
                           error={Boolean(custErrors.name)}
                           helperText={custErrors.name}
-                          autoComplete="name"
+                          autoComplete="off"
                           sx={styles.pillInput}
                           slotProps={{ input: startIcon(<PersonOutlineIcon fontSize="small" />) }}
                         />
@@ -736,6 +755,7 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
                         <TextField
                           fullWidth
                           placeholder="Customer Phone Number"
+                          name="customer_entry_phone"
                           type="tel"
                           inputMode="numeric"
                           variant="outlined"
@@ -748,7 +768,7 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
                           }}
                           error={Boolean(custErrors.phone)}
                           helperText={custErrors.phone}
-                          autoComplete="tel"
+                          autoComplete="off"
                           sx={styles.pillInput}
                           slotProps={{
                             htmlInput: { maxLength: 10 },
@@ -801,11 +821,12 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
                         <TextField
                           fullWidth
                           placeholder="Username"
+                          name="admin_entry_user"
                           variant="outlined"
                           value={loginUsername}
                           onChange={(e) => setLoginUsername(e.target.value)}
                           onKeyDown={handleLoginKeyDown}
-                          autoComplete="username"
+                          autoComplete="off"
                           sx={styles.pillInput}
                           slotProps={{ input: startIcon(<PersonOutlineIcon fontSize="small" />) }}
                         />
@@ -813,12 +834,13 @@ const AuthCard: React.FC<AuthCardProps> = ({ initialMode }) => {
                         <TextField
                           fullWidth
                           placeholder="Password"
+                          name="admin_entry_pass"
                           type={showLoginPassword ? "text" : "password"}
                           variant="outlined"
                           value={loginPassword}
                           onChange={(e) => setLoginPassword(e.target.value)}
                           onKeyDown={handleLoginKeyDown}
-                          autoComplete="current-password"
+                          autoComplete="new-password"
                           sx={styles.pillInput}
                           slotProps={{
                             input: {
